@@ -291,6 +291,13 @@
       gap: 4px;
     }
 
+    .pad-code-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      min-width: 0;
+    }
+
     .pad-code {
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
       font-size: 11px;
@@ -298,7 +305,22 @@
       color: var(--oled-amber);
     }
 
+    .pad-mod {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 9px;
+      font-weight: 800;
+      padding: 1px 4px;
+      border-radius: 4px;
+      background: rgba(245, 158, 11, 0.2);
+      color: #ffd080;
+    }
+
     .pad.active .pad-code {
+      color: #ffffff;
+    }
+
+    .pad.active .pad-mod {
+      background: rgba(255, 255, 255, 0.2);
       color: #ffffff;
     }
 
@@ -612,11 +634,17 @@
         </label>
       </div>
       <div class="field">
+        <label>Live MIDI-In Monitor (from Nord)</label>
+        <div id="midiInMonitor" style="padding:8px 10px;border-radius:8px;border:1px solid var(--pad-border);background:var(--oled-bg);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11px;color:var(--muted);">
+          Waiting… (Enable CC &amp; PC Snd/Rcv on Nord, then press Vox or dial Wurlitzer 1 to inspect exact values)
+        </div>
+      </div>
+      <div class="field">
         <label for="setJson">Full Patch Config JSON (Import / Export)</label>
         <textarea id="setJson"></textarea>
       </div>
       <p class="hint">
-        Nord Setup: System #11 Channel → Global (Ch 1), System #12 PC Mode → Rcv or Snd/Rcv.
+        Nord Setup: System #11 Channel → Global (Ch 1), System #12 CC &amp; PC Mode → Rcv or Snd/Rcv (CC must be Rcv/Snd+Rcv for +Vox Organ Model override).
         Tip: In Chrome on your Pixel, tap ⋮ → <strong>Add to Home screen / Install app</strong> for full-screen offline use on stage.
       </p>
       <div class="modal-actions">
@@ -628,7 +656,7 @@
   </div>
 
   <script>
-    const STORAGE_KEY = "nord_electro6d_switcher_v2";
+    const STORAGE_KEY = "nord_electro6d_switcher_v3";
 
     const DEFAULT_STARTERS = [
       { id: "S1", label: "Default Piano",  program: "Z:11", key: null, bpm: null, accent: "red" },
@@ -638,24 +666,24 @@
     ];
 
     const DEFAULT_PATCHES = [
-      { id: 1,  set: 1, label: "Uncle John's Band",                key: "C",   bpm: 132, program: "A:11", accent: "blue" },
-      { id: 2,  set: 1, label: "Happy Together",                   key: "Em",  bpm: 120, program: "A:12", accent: "blue" },
-      { id: 3,  set: 1, label: "All You Need is Love",             key: "G",   bpm: 104, program: "A:13", accent: "blue" },
-      { id: 4,  set: 1, label: "Piece Of My Heart",                key: "Eb",  bpm: 161, program: "A:14", accent: "blue" },
-      { id: 5,  set: 1, label: "A Whiter Shade Of Pale",           key: "C",   bpm: 150, program: "A:21", accent: "blue" },
-      { id: 6,  set: 1, label: "59th Street Bridge Song",          key: "C",   bpm: 76,  program: "A:22", accent: "blue" },
-      { id: 7,  set: 1, label: "Little Wing",                      key: "C#m", bpm: 71,  program: "A:23", accent: "blue" },
-      { id: 8,  set: 1, label: "Monkees Theme",                    key: "C",   bpm: 83,  program: "A:24", accent: "blue" },
-      { id: 9,  set: 1, label: "Pleasant Valley Sunday",           key: "A",   bpm: 180, program: "A:31", accent: "blue" },
-      { id: 10, set: 1, label: "I Heard It Through The Grapevine", key: "Eb",  bpm: 117, program: "A:32", accent: "blue" },
-      { id: 11, set: 2, label: "I'm A Believer",                   key: "G",   bpm: 79,  program: "A:33", accent: "teal" },
-      { id: 12, set: 2, label: "Somebody To Love",                 key: "F#m", bpm: 132, program: "A:34", accent: "teal" },
-      { id: 13, set: 2, label: "For What Its Worth",               key: "D",   bpm: 99,  program: "A:41", accent: "teal" },
-      { id: 14, set: 2, label: "Paint It Black",                   key: "Em",  bpm: 159, program: "A:42", accent: "teal" },
-      { id: 15, set: 2, label: "She's A Rainbow",                  key: "B",   bpm: 109, program: "A:43", accent: "teal" },
-      { id: 16, set: 2, label: "Get Together",                     key: "A",   bpm: 103, program: "A:44", accent: "teal" },
-      { id: 17, set: 2, label: "California Dreamin'",              key: "Em",  bpm: 112, program: "B:11", accent: "teal" },
-      { id: 18, set: 2, label: "Dancing In The Street",            key: "Eb",  bpm: 126, program: "B:12", accent: "teal" }
+      { id: 1,  set: 1, label: "Uncle John's Band",                key: "C",   bpm: 132, program: "Z:11", accent: "neutral" },
+      { id: 2,  set: 1, label: "Happy Together",                   key: "Em",  bpm: 120, program: "Z:31", accent: "blue" },
+      { id: 3,  set: 1, label: "All You Need is Love",             key: "G",   bpm: 104, program: "Z:33", accent: "blue" },
+      { id: 4,  set: 1, label: "Piece Of My Heart",                key: "Eb",  bpm: 161, program: "Z:21", accent: "blue" },
+      { id: 5,  set: 1, label: "A Whiter Shade Of Pale",           key: "C",   bpm: 150, program: "S:21", accent: "blue" },
+      { id: 6,  set: 1, label: "59th Street Bridge Song",          key: "C",   bpm: 76,  program: "Z:11", accent: "blue" },
+      { id: 7,  set: 1, label: "Little Wing",                      key: "C#m", bpm: 71,  program: "Z:11", accent: "blue" },
+      { id: 8,  set: 1, label: "Monkees Theme",                    key: "C",   bpm: 83,  program: "Z:11", accent: "blue" },
+      { id: 9,  set: 1, label: "Pleasant Valley Sunday",           key: "A",   bpm: 180, program: "Z:31", accent: "blue" },
+      { id: 10, set: 1, label: "I Heard It Through The Grapevine", key: "Eb",  bpm: 117, program: "Z:24", accent: "blue" },
+      { id: 11, set: 2, label: "I'm A Believer",                   key: "G",   bpm: 79,  program: "Z:31", accent: "teal", midiAfter: [{ type: "cc", cc: 14, value: 25, badge: "Vox" }] },
+      { id: 12, set: 2, label: "Somebody To Love",                 key: "F#m", bpm: 132, program: "Z:22", accent: "teal" },
+      { id: 13, set: 2, label: "For What Its Worth",               key: "D",   bpm: 99,  program: "P:44", accent: "teal" },
+      { id: 14, set: 2, label: "Paint It Black",                   key: "Em",  bpm: 159, program: "Z:31", accent: "teal", midiAfter: [{ type: "cc", cc: 14, value: 25, badge: "Vox" }] },
+      { id: 15, set: 2, label: "She's A Rainbow",                  key: "B",   bpm: 109, program: "Z:11", accent: "teal" },
+      { id: 16, set: 2, label: "Get Together",                     key: "A",   bpm: 103, program: "P:44", accent: "teal" },
+      { id: 17, set: 2, label: "California Dreamin'",              key: "Em",  bpm: 112, program: "X:14", accent: "teal" },
+      { id: 18, set: 2, label: "Dancing In The Street",            key: "Eb",  bpm: 126, program: "X:32", accent: "teal" }
     ];
 
     function parseNordAddress(raw) {
@@ -707,8 +735,35 @@
       editMode: false,
       editingRef: null,
       midiAccess: null,
-      selectedOutputId: null
+      selectedOutputId: null,
+      pendingAfterTimer: null,
+      lastInBank: { msb: null, lsb: null }
     };
+
+    function sanitizeMidiAfter(raw) {
+      if (!Array.isArray(raw) || raw.length === 0) return undefined;
+      const out = [];
+      for (const step of raw) {
+        if (!step || typeof step !== "object") continue;
+        if (step.type === "cc" && Number.isFinite(Number(step.cc)) && Number.isFinite(Number(step.value))) {
+          out.push({
+            type: "cc",
+            cc: Math.max(0, Math.min(127, Math.round(Number(step.cc)))),
+            value: Math.max(0, Math.min(127, Math.round(Number(step.value)))),
+            badge: step.badge ? String(step.badge).trim().slice(0, 10) : undefined
+          });
+        } else if (step.type === "bankPc" && Number.isFinite(Number(step.pc))) {
+          out.push({
+            type: "bankPc",
+            msb: Math.max(0, Math.min(127, Math.round(Number(step.msb || 0)))),
+            lsb: Math.max(0, Math.min(127, Math.round(Number(step.lsb || 0)))),
+            pc: Math.max(0, Math.min(127, Math.round(Number(step.pc)))),
+            badge: step.badge ? String(step.badge).trim().slice(0, 10) : undefined
+          });
+        }
+      }
+      return out.length ? out : undefined;
+    }
 
     function normalizeList(arr, fallbacks) {
       return fallbacks.map((fb, i) => {
@@ -717,7 +772,7 @@
         try { code = parseNordAddress(p.program).code; } catch (_) {}
         const bpmVal = p.bpm != null && p.bpm !== "" && Number.isFinite(Number(p.bpm)) ? Math.round(Number(p.bpm)) : null;
         const keyVal = p.key ? String(p.key).trim() : null;
-        return {
+        const item = {
           id: fb.id,
           set: fb.set || null,
           label: String(p.label || fb.label).trim(),
@@ -726,6 +781,9 @@
           bpm: bpmVal,
           accent: ["red", "amber", "teal", "blue", "neutral"].includes(p.accent) ? p.accent : fb.accent
         };
+        const after = sanitizeMidiAfter(p.midiAfter !== undefined ? p.midiAfter : fb.midiAfter);
+        if (after) item.midiAfter = after;
+        return item;
       });
     }
 
@@ -832,6 +890,37 @@
       return outputs[0];
     }
 
+    function handleIncomingMidi(event) {
+      const data = event.data;
+      if (!data || data.length < 2) return;
+      const status = data[0] & 0xF0;
+      const ch = (data[0] & 0x0F) + 1;
+      const d1 = data[1];
+      const d2 = data.length > 2 ? data[2] : null;
+      const mon = document.getElementById("midiInMonitor");
+      if (!mon) return;
+      if (status === 0xB0) {
+        if (d1 === 0) state.lastInBank.msb = d2;
+        else if (d1 === 32) state.lastInBank.lsb = d2;
+        else {
+          mon.textContent = `IN CH ${ch}: CC#${d1} = ${d2}`;
+          mon.style.color = "var(--green)";
+        }
+      } else if (status === 0xC0) {
+        const b = state.lastInBank;
+        const bankStr = (b.msb != null || b.lsb != null) ? `MSB ${b.msb ?? "-"} · LSB ${b.lsb ?? "-"} · ` : "";
+        mon.textContent = `IN CH ${ch}: ${bankStr}PC ${d1}`;
+        mon.style.color = "var(--oled-amber)";
+      }
+    }
+
+    function bindMidiInputs() {
+      if (!state.midiAccess) return;
+      for (const input of state.midiAccess.inputs.values()) {
+        input.onmidimessage = handleIncomingMidi;
+      }
+    }
+
     async function connectWebMidi() {
       if (!navigator.requestMIDIAccess) {
         updateMidiChip(false, "Web MIDI N/A");
@@ -839,7 +928,11 @@
       }
       try {
         state.midiAccess = await navigator.requestMIDIAccess({ sysex: false });
-        state.midiAccess.onstatechange = () => syncMidiStatus();
+        state.midiAccess.onstatechange = () => {
+          bindMidiInputs();
+          syncMidiStatus();
+        };
+        bindMidiInputs();
         syncMidiStatus();
         return true;
       } catch (err) {
@@ -861,10 +954,38 @@
       document.getElementById("midiChipText").textContent = text;
     }
 
+    function formatMidiAfterSummary(steps) {
+      if (!Array.isArray(steps) || !steps.length) return "";
+      return steps.map((s) => {
+        if (s.type === "cc") return `CC${s.cc}=${s.value}`;
+        if (s.type === "bankPc") return `MSB${s.msb}/LSB${s.lsb}/PC${s.pc}`;
+        return "";
+      }).filter(Boolean).join(" + ");
+    }
+
+    function sendMidiAfterSteps(out, steps, channelOneBased) {
+      if (!out || !Array.isArray(steps) || !steps.length) return;
+      const ch = Math.max(1, Math.min(16, Number(channelOneBased) || 1)) - 1;
+      for (const s of steps) {
+        if (s.type === "cc") {
+          out.send([0xB0 | ch, s.cc & 0x7F, s.value & 0x7F]);
+        } else if (s.type === "bankPc") {
+          out.send([0xB0 | ch, 0x00, (s.msb || 0) & 0x7F]);
+          out.send([0xB0 | ch, 0x20, (s.lsb || 0) & 0x7F]);
+          out.send([0xC0 | ch, s.pc & 0x7F]);
+        }
+      }
+    }
+
     async function triggerPad(ref, pushUndo = true) {
       const item = getItem(ref);
       if (!item) return;
       syncWakeLock();
+
+      if (state.pendingAfterTimer) {
+        clearTimeout(state.pendingAfterTimer);
+        state.pendingAfterTimer = null;
+      }
 
       if (!state.midiAccess && navigator.requestMIDIAccess && window.isSecureContext) {
         await connectWebMidi();
@@ -885,6 +1006,15 @@
       if (out) {
         try {
           for (const bytes of midi.msgs) out.send(bytes);
+          if (Array.isArray(item.midiAfter) && item.midiAfter.length > 0) {
+            const afterSteps = item.midiAfter;
+            const chSnapshot = state.midiChannel;
+            // Small delay lets Nord Electro 6D finish loading the program before applying CC/Sound overrides
+            state.pendingAfterTimer = setTimeout(() => {
+              state.pendingAfterTimer = null;
+              try { sendMidiAfterSteps(out, afterSteps, chSnapshot); } catch (_) {}
+            }, 65);
+          }
           statusSuffix = "SENT";
           sent = true;
         } catch (e) {
@@ -899,8 +1029,11 @@
       if (item.bpm) metaParts.push(`${item.bpm} BPM`);
       document.getElementById("oledMeta").textContent = metaParts.join(" · ");
 
+      const afterTxt = formatMidiAfterSummary(item.midiAfter);
       const sub = document.getElementById("oledMidi");
-      sub.textContent = `${midi.summary} · [${midi.hexStr}] · ${statusSuffix}`;
+      sub.textContent = afterTxt
+        ? `${midi.summary} + ${afterTxt} · ${statusSuffix}`
+        : `${midi.summary} · [${midi.hexStr}] · ${statusSuffix}`;
       sub.classList.toggle("sent", sent);
 
       renderAll();
@@ -912,6 +1045,9 @@
       btn.type = "button";
       btn.className = "pad" + (isActive ? " active" : "") + (state.editMode ? " editing" : "");
 
+      const modBadgeText = Array.isArray(p.midiAfter)
+        ? p.midiAfter.map((s) => s.badge).filter(Boolean).join("+")
+        : "";
       const rightBadge = state.editMode
         ? `<span class="pad-edit-icon">✎</span>`
         : (p.key ? `<span class="pad-key"></span>` : "");
@@ -920,7 +1056,10 @@
         <span class="pad-bar ${p.accent}"></span>
         <span class="pad-inner">
           <span class="pad-meta">
-            <span class="pad-code"></span>
+            <span class="pad-code-wrap">
+              <span class="pad-code"></span>
+              ${modBadgeText ? `<span class="pad-mod"></span>` : ""}
+            </span>
             <span class="pad-right">
               ${rightBadge}
               <span class="pad-led"></span>
@@ -930,6 +1069,9 @@
         </span>
       `;
       btn.querySelector(".pad-code").textContent = p.program;
+      if (modBadgeText) {
+        btn.querySelector(".pad-mod").textContent = "+" + modBadgeText;
+      }
       if (!state.editMode && p.key) {
         btn.querySelector(".pad-key").textContent = p.key;
       }
