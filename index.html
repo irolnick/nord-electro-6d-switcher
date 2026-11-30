@@ -243,13 +243,17 @@
       transform: none;
     }
 
-    /* Always-on 4 generic starter pads */
+    /* Optional 4 generic starter pads (hidden by default for larger song tiles) */
     .starters {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
       gap: 6px;
       padding: 5px 12px 4px;
       flex-shrink: 0;
+    }
+
+    .starters.hidden {
+      display: none;
     }
 
     .starters .pad {
@@ -267,6 +271,29 @@
     .starters .pad-label {
       font-size: 11.5px;
       line-height: 1.12;
+    }
+
+    /* Extra vertical room & larger text when starter row is hidden */
+    .app.starters-hidden .grid {
+      padding-top: 6px;
+      gap: 8px;
+    }
+
+    .app.starters-hidden .grid .pad-inner {
+      padding: 7px 8px 9px;
+    }
+
+    .app.starters-hidden .grid .pad-code {
+      font-size: 12px;
+    }
+
+    .app.starters-hidden .grid .pad-key {
+      font-size: 16px;
+    }
+
+    .app.starters-hidden .grid .pad-label {
+      font-size: 14px;
+      line-height: 1.18;
     }
 
     /* Main 18-song setlist grid */
@@ -717,6 +744,12 @@
         </label>
       </div>
       <div class="field">
+        <label style="display:flex;align-items:center;gap:8px;text-transform:none;font-size:13px;color:var(--text);cursor:pointer;">
+          <input id="setShowStarters" type="checkbox" style="width:auto;margin:0;" />
+          Show 4 Default Starter Pads (Piano / Organ / Rhodes / Anderton)
+        </label>
+      </div>
+      <div class="field">
         <label>Live MIDI-In Monitor (from Nord)</label>
         <div id="midiInMonitor" style="padding:8px 10px;border-radius:8px;border:1px solid var(--pad-border);background:var(--oled-bg);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11px;color:var(--muted);">
           Waiting… (Enable CC &amp; PC Snd/Rcv on Nord, then press Vox or dial Wurlitzer 1 to inspect exact values)
@@ -814,6 +847,7 @@
       midiChannel: 1,
       osMode: "v2",
       tempoSyncMode: "cc94", // 'cc94' | 'clock' | 'both' | 'off'
+      showStarters: false,
       wakeLockEnabled: true,
       wakeLockSentinel: null,
       activeRef: null,   // { group: 'starters'|'patches', index: number }
@@ -916,6 +950,7 @@
         if (parsed.midiChannel) state.midiChannel = Number(parsed.midiChannel);
         if (parsed.osMode === "v1" || parsed.osMode === "v2") state.osMode = parsed.osMode;
         if (TEMPO_SYNC_MODES.includes(parsed.tempoSyncMode)) state.tempoSyncMode = parsed.tempoSyncMode;
+        if (typeof parsed.showStarters === "boolean") state.showStarters = parsed.showStarters;
         if (typeof parsed.wakeLockEnabled === "boolean") state.wakeLockEnabled = parsed.wakeLockEnabled;
         return true;
       } catch (_) {
@@ -931,6 +966,7 @@
           midiChannel: state.midiChannel,
           osMode: state.osMode,
           tempoSyncMode: state.tempoSyncMode,
+          showStarters: state.showStarters,
           wakeLockEnabled: state.wakeLockEnabled,
           starters: state.starters,
           patches: state.patches
@@ -1352,11 +1388,17 @@
     }
 
     function renderAll() {
+      const appEl = document.querySelector(".app");
+      if (appEl) appEl.classList.toggle("starters-hidden", !state.showStarters);
+
       const startersRow = document.getElementById("startersRow");
+      startersRow.classList.toggle("hidden", !state.showStarters);
       startersRow.innerHTML = "";
-      state.starters.forEach((p, idx) => {
-        startersRow.appendChild(createPadElement(p, { group: "starters", index: idx }));
-      });
+      if (state.showStarters) {
+        state.starters.forEach((p, idx) => {
+          startersRow.appendChild(createPadElement(p, { group: "starters", index: idx }));
+        });
+      }
 
       const grid = document.getElementById("padGrid");
       grid.innerHTML = "";
@@ -1432,12 +1474,14 @@
       document.getElementById("setOsMode").value = state.osMode;
       document.getElementById("setTempoSync").value = state.tempoSyncMode;
       document.getElementById("setWakeLock").checked = state.wakeLockEnabled;
+      document.getElementById("setShowStarters").checked = state.showStarters;
       document.getElementById("setJson").value = JSON.stringify({
         device: "Nord Electro 6D",
         setlist: "NFS Summer of Love",
         midiChannel: state.midiChannel,
         osMode: state.osMode,
         tempoSyncMode: state.tempoSyncMode,
+        showStarters: state.showStarters,
         starters: state.starters,
         patches: state.patches
       }, null, 2);
@@ -1529,6 +1573,7 @@
       stopMidiClock();
       state.starters = structuredClone(remoteDefaults.starters);
       state.patches = structuredClone(remoteDefaults.patches);
+      state.showStarters = false;
       state.undoStack = [];
       state.activeRef = null;
       state.beatVisualMuted = false;
@@ -1548,6 +1593,7 @@
       const tempoMode = document.getElementById("setTempoSync").value;
       if (TEMPO_SYNC_MODES.includes(tempoMode)) state.tempoSyncMode = tempoMode;
       state.wakeLockEnabled = document.getElementById("setWakeLock").checked;
+      state.showStarters = document.getElementById("setShowStarters").checked;
       syncWakeLock();
       const devId = document.getElementById("setDevice").value;
       if (devId) state.selectedOutputId = devId;
