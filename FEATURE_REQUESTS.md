@@ -8,26 +8,15 @@
 - [x] **In-App Patch Editor & JSON Import/Export** (long-press any pad or toggle `EDIT` to customize labels, bank `A–Z`, page `1–4`, slot `1–4`, and color tag)
 - [x] **Stage Quality-of-Life**: Keep screen awake, haptic feedback, dark OLED-inspired UI
 
+## Shipped (v1.1)
+- [x] **Optional Per-Patch BPM + Nord Tempo Sync + Flashing Beat Indicator**
+  - High-contrast flashing beat dot pill in the OLED header bar + subtle active-pad LED pulse driven by a drift-free `performance.now()` / `requestAnimationFrame` clock.
+  - Tap the BPM pill in the OLED bar to pause/resume the visual beat indicator mid-song (automatically resumes when switching to a new song).
+  - Nord Tempo Sync over USB MIDI with configurable mode in `⚙` Settings: **Delay Rate CC#94** (default for Nord Electro 6D, mapped logarithmically across 40–1500 ms and sent after Program Change), **MIDI Realtime Clock (`0xF8` @ 24 PPQN)**, **Both**, or **Off (Visual Only)**.
+
 ---
 
 ## Logged Feature Requests (Backlog)
-
-### 1. Optional Per-Patch BPM + Nord Tempo Sync + Flashing Beat Indicator
-**Priority:** Next up (v1.1)
-
-**Goal:**
-Allow any patch entry to optionally include a song tempo in **BPM** (e.g., `"bpm": 124`). When that patch is selected:
-1. **Visual Tempo Cue:** Display a high-contrast flashing beat dot in the header/OLED bar (and/or subtle pulse on the active pad) locked accurately to the patch's BPM so the player has an instant visual count-in on stage.
-2. **Nord Tempo Sync over USB MIDI:** Send the patch's tempo to the Nord Electro 6D alongside the Program Change.
-
-**Technical Notes to Verify During Implementation:**
-- Verify on the Nord Electro 6D MIDI CC appendix (Manual p. 33) whether Delay Tempo is best driven via:
-  - **Delay Tempo MIDI CC** (direct parameter value mapped from BPM/ms after Program Change), and/or
-  - **MIDI Realtime Clock (`0xF8` at 24 PPQN)** (note: Nord Stage 3/4 have a Master Clock synced to `0xF8`; verify Electro 6D behavior on hardware for Delay/Effect sync).
-- Add an optional `bpm` field (nullable integer, e.g. `40–240`) to `patches.json`, the in-app Pad Editor, and the Web MIDI app.
-- Add a tap-to-mute/toggle visual metronome control in the OLED bar if the player wants to pause the flashing dot mid-song.
-
----
 
 ### 2. Long-Press Tile Actions: Edit & Delete (with Dynamic Add/Reorder)
 **Priority:** Next up (v1.1)

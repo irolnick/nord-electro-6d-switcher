@@ -186,6 +186,63 @@
       color: var(--green);
     }
 
+    .beat-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 2px 8px 2px 7px;
+      border-radius: 14px;
+      border: 1px solid #2f3749;
+      background: #171c26;
+      color: var(--oled-amber);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12.5px;
+      font-weight: 800;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: border-color 90ms ease, background-color 90ms ease, opacity 120ms ease;
+    }
+
+    .beat-pill.hidden {
+      display: none;
+    }
+
+    .beat-pill.flash {
+      border-color: rgba(34, 197, 94, 0.75);
+      background: #14281d;
+    }
+
+    .beat-pill.muted {
+      opacity: 0.45;
+      color: var(--muted);
+      border-color: var(--pad-border);
+      background: var(--surface);
+    }
+
+    .beat-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #23402e;
+      border: 1px solid #2e593e;
+      flex-shrink: 0;
+      transition: transform 65ms ease-out, background-color 65ms ease-out, box-shadow 65ms ease-out;
+    }
+
+    .beat-dot.flash {
+      background: #4ade80;
+      border-color: #bbf7d0;
+      box-shadow: 0 0 8px #22c55e, 0 0 16px rgba(34, 197, 94, 0.75);
+      transform: scale(1.3);
+    }
+
+    .beat-pill.muted .beat-dot {
+      background: #3a404f;
+      border-color: #4b5568;
+      box-shadow: none;
+      transform: none;
+    }
+
     /* Always-on 4 generic starter pads */
     .starters {
       display: grid;
@@ -256,6 +313,16 @@
     .pad.active {
       background: var(--pad-active-bg);
       border: 2px solid var(--nord-red);
+    }
+
+    .pad.active.beat-flash {
+      box-shadow: inset 0 0 14px rgba(217, 30, 54, 0.35), 0 0 8px rgba(217, 30, 54, 0.35);
+    }
+
+    .pad.active.beat-flash .pad-led {
+      background: #ff5b70;
+      box-shadow: 0 0 9px #ff5b70, 0 0 14px var(--nord-red);
+      transform: scale(1.25);
     }
 
     .pad.editing {
@@ -549,7 +616,11 @@
       <div class="oled-top">
         <span id="oledCode" class="oled-code">--:--</span>
         <span id="oledLabel" class="oled-label">Summer of Love · Select a Patch</span>
-        <span id="oledMeta" class="oled-meta"></span>
+        <span id="oledKey" class="oled-meta"></span>
+        <button id="beatBtn" class="beat-pill hidden" type="button" title="Tap to pause/resume visual beat indicator" aria-pressed="true">
+          <span id="beatDot" class="beat-dot"></span>
+          <span id="beatBpm"></span>
+        </button>
       </div>
       <div id="oledMidi" class="oled-sub">Connect Pixel USB-C → Nord USB-B · Tap any pad</div>
     </section>
@@ -628,6 +699,15 @@
         <select id="setOsMode">
           <option value="v2">OS v2.x (LSB 0–3, PC 0–127) — Default</option>
           <option value="v1">OS v1.x Legacy (LSB 0–25, PC 0–15)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="setTempoSync">Nord Tempo Sync (Per-Patch BPM)</label>
+        <select id="setTempoSync">
+          <option value="cc94">Delay Rate CC#94 (Nord Electro 6D) — Default</option>
+          <option value="clock">MIDI Clock (0xF8 @ 24 PPQN)</option>
+          <option value="both">CC#94 + MIDI Clock (0xF8)</option>
+          <option value="off">Off (Visual Beat Indicator Only)</option>
         </select>
       </div>
       <div class="field">
@@ -726,14 +806,22 @@
       patches: structuredClone(DEFAULT_PATCHES)
     };
 
+    const TEMPO_SYNC_MODES = ["cc94", "clock", "both", "off"];
+
     const state = {
       starters: structuredClone(DEFAULT_STARTERS),
       patches: structuredClone(DEFAULT_PATCHES),
       midiChannel: 1,
       osMode: "v2",
+      tempoSyncMode: "cc94", // 'cc94' | 'clock' | 'both' | 'off'
       wakeLockEnabled: true,
       wakeLockSentinel: null,
       activeRef: null,   // { group: 'starters'|'patches', index: number }
+      activeBpm: null,
+      beatVisualMuted: false,
+      beatRafId: null,
+      beatFlashOffTimer: null,
+      midiClockTimer: null,
       undoStack: [],     // array of { group, index }
       editMode: false,
       editingRef: null,
@@ -742,6 +830,21 @@
       pendingAfterTimer: null,
       lastInBank: { msb: null, lsb: null }
     };
+
+    function sanitizeBpm(raw) {
+      if (raw == null || raw === "") return null;
+      const n = Number(raw);
+      if (!Number.isFinite(n) || n <= 0) return null;
+      return Math.max(30, Math.min(280, Math.round(n)));
+    }
+
+    // Nord Electro 6D Delay Rate = MIDI CC#94 (0..127), ~40 ms..1500 ms logarithmic taper
+    function bpmToNordDelayCc94(bpm) {
+      const clampedBpm = Math.max(30, Math.min(280, Number(bpm)));
+      const ms = Math.max(40, Math.min(1500, 60000 / clampedBpm));
+      const norm = Math.log(1500 / ms) / Math.log(1500 / 40);
+      return Math.max(0, Math.min(127, Math.round(norm * 127)));
+    }
 
     function sanitizeMidiAfter(raw) {
       if (!Array.isArray(raw) || raw.length === 0) return undefined;
@@ -773,7 +876,7 @@
         const p = (Array.isArray(arr) && arr[i]) ? arr[i] : fb;
         let code = fb.program;
         try { code = parseNordAddress(p.program).code; } catch (_) {}
-        const bpmVal = p.bpm != null && p.bpm !== "" && Number.isFinite(Number(p.bpm)) ? Math.round(Number(p.bpm)) : null;
+        const bpmVal = sanitizeBpm(p.bpm);
         const keyVal = p.key ? String(p.key).trim() : null;
         const item = {
           id: fb.id,
@@ -812,6 +915,7 @@
         }
         if (parsed.midiChannel) state.midiChannel = Number(parsed.midiChannel);
         if (parsed.osMode === "v1" || parsed.osMode === "v2") state.osMode = parsed.osMode;
+        if (TEMPO_SYNC_MODES.includes(parsed.tempoSyncMode)) state.tempoSyncMode = parsed.tempoSyncMode;
         if (typeof parsed.wakeLockEnabled === "boolean") state.wakeLockEnabled = parsed.wakeLockEnabled;
         return true;
       } catch (_) {
@@ -826,6 +930,7 @@
           setlist: "NFS Summer of Love",
           midiChannel: state.midiChannel,
           osMode: state.osMode,
+          tempoSyncMode: state.tempoSyncMode,
           wakeLockEnabled: state.wakeLockEnabled,
           starters: state.starters,
           patches: state.patches
@@ -874,8 +979,130 @@
     }
 
     document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible") syncWakeLock();
+      if (document.visibilityState === "visible") {
+        syncWakeLock();
+        if (state.activeBpm && !state.beatVisualMuted) {
+          startVisualBeat(state.activeBpm);
+        }
+      }
     });
+
+    function clearBeatFlashClasses() {
+      if (state.beatFlashOffTimer) {
+        clearTimeout(state.beatFlashOffTimer);
+        state.beatFlashOffTimer = null;
+      }
+      const dot = document.getElementById("beatDot");
+      const pill = document.getElementById("beatBtn");
+      if (dot) dot.classList.remove("flash");
+      if (pill) pill.classList.remove("flash");
+      document.querySelectorAll(".pad.beat-flash").forEach((el) => el.classList.remove("beat-flash"));
+    }
+
+    function stopVisualBeat(hidePill = false) {
+      if (state.beatRafId != null) {
+        cancelAnimationFrame(state.beatRafId);
+        state.beatRafId = null;
+      }
+      clearBeatFlashClasses();
+      if (hidePill) {
+        state.activeBpm = null;
+        const pill = document.getElementById("beatBtn");
+        if (pill) {
+          pill.classList.add("hidden");
+          pill.classList.remove("muted");
+        }
+      }
+    }
+
+    function triggerBeatPulse() {
+      const dot = document.getElementById("beatDot");
+      const pill = document.getElementById("beatBtn");
+      const activePad = document.querySelector(".pad.active");
+      if (dot) dot.classList.add("flash");
+      if (pill) pill.classList.add("flash");
+      if (activePad) activePad.classList.add("beat-flash");
+
+      if (state.beatFlashOffTimer) clearTimeout(state.beatFlashOffTimer);
+      const flashDuration = Math.min(120, Math.max(55, Math.round((60000 / (state.activeBpm || 120)) * 0.22)));
+      state.beatFlashOffTimer = setTimeout(() => {
+        state.beatFlashOffTimer = null;
+        if (dot) dot.classList.remove("flash");
+        if (pill) pill.classList.remove("flash");
+        document.querySelectorAll(".pad.beat-flash").forEach((el) => el.classList.remove("beat-flash"));
+      }, flashDuration);
+    }
+
+    function startVisualBeat(bpm) {
+      stopVisualBeat(!bpm);
+      if (!bpm) return;
+      state.activeBpm = bpm;
+
+      const pill = document.getElementById("beatBtn");
+      const bpmLabel = document.getElementById("beatBpm");
+      if (bpmLabel) bpmLabel.textContent = `${bpm} BPM`;
+      if (pill) {
+        pill.classList.remove("hidden");
+        pill.classList.toggle("muted", state.beatVisualMuted);
+        pill.setAttribute("aria-pressed", String(!state.beatVisualMuted));
+      }
+      if (state.beatVisualMuted) return;
+
+      const beatMs = 60000 / bpm;
+      const startTime = performance.now();
+      let lastBeatIndex = -1;
+
+      const tick = (now) => {
+        if (state.activeBpm !== bpm || state.beatVisualMuted) return;
+        const beatIndex = Math.floor((now - startTime) / beatMs);
+        if (beatIndex > lastBeatIndex) {
+          lastBeatIndex = beatIndex;
+          triggerBeatPulse();
+        }
+        state.beatRafId = requestAnimationFrame(tick);
+      };
+      state.beatRafId = requestAnimationFrame(tick);
+    }
+
+    function toggleBeatVisualMute() {
+      if (!state.activeBpm) return;
+      state.beatVisualMuted = !state.beatVisualMuted;
+      startVisualBeat(state.activeBpm);
+    }
+
+    function stopMidiClock() {
+      if (state.midiClockTimer != null) {
+        clearInterval(state.midiClockTimer);
+        state.midiClockTimer = null;
+      }
+    }
+
+    function startMidiClock(bpm) {
+      stopMidiClock();
+      if (!bpm || (state.tempoSyncMode !== "clock" && state.tempoSyncMode !== "both")) return;
+      const out = getSelectedOutput();
+      if (!out) return;
+
+      const pulseMs = 60000 / (bpm * 24);
+      let nextTick = performance.now();
+      const schedule = () => {
+        const currentOut = getSelectedOutput();
+        if (!currentOut) { stopMidiClock(); return; }
+        const now = performance.now();
+        if (now - nextTick > 250) nextTick = now;
+        while (nextTick < now + 60) {
+          try {
+            currentOut.send([0xF8], nextTick);
+          } catch (_) {
+            stopMidiClock();
+            return;
+          }
+          nextTick += pulseMs;
+        }
+      };
+      schedule();
+      state.midiClockTimer = setInterval(schedule, 25);
+    }
 
     function getSelectedOutput() {
       if (!state.midiAccess) return null;
@@ -994,14 +1221,32 @@
         await connectWebMidi();
       }
 
-      if (pushUndo && state.activeRef && !sameRef(state.activeRef, ref)) {
+      const changedPatch = !sameRef(state.activeRef, ref);
+      if (pushUndo && state.activeRef && changedPatch) {
         state.undoStack.push(state.activeRef);
         if (state.undoStack.length > 32) state.undoStack.shift();
+      }
+      if (changedPatch) {
+        // Resume visual count-in automatically when moving to a new song
+        state.beatVisualMuted = false;
       }
       state.activeRef = ref;
 
       const midi = encodeNordMidi(item.program, state.midiChannel, state.osMode);
       if (navigator.vibrate) navigator.vibrate(12);
+
+      const postSteps = Array.isArray(item.midiAfter) ? [...item.midiAfter] : [];
+      const wantsCc94 = !!(item.bpm && (state.tempoSyncMode === "cc94" || state.tempoSyncMode === "both"));
+      const wantsClock = !!(item.bpm && (state.tempoSyncMode === "clock" || state.tempoSyncMode === "both"));
+      let tempoSummaryParts = [];
+      if (wantsCc94) {
+        const cc94Val = bpmToNordDelayCc94(item.bpm);
+        postSteps.push({ type: "cc", cc: 94, value: cc94Val });
+        tempoSummaryParts.push(`CC94=${cc94Val}`);
+      }
+      if (wantsClock) {
+        tempoSummaryParts.push(`CLK ${item.bpm}`);
+      }
 
       const out = getSelectedOutput();
       let statusSuffix = "PREVIEW (NO USB)";
@@ -1009,13 +1254,12 @@
       if (out) {
         try {
           for (const bytes of midi.msgs) out.send(bytes);
-          if (Array.isArray(item.midiAfter) && item.midiAfter.length > 0) {
-            const afterSteps = item.midiAfter;
+          if (postSteps.length > 0) {
             const chSnapshot = state.midiChannel;
-            // Small delay lets Nord Electro 6D finish loading the program before applying CC/Sound overrides
+            // Small delay lets Nord Electro 6D finish loading the program before applying CC/Delay Rate overrides
             state.pendingAfterTimer = setTimeout(() => {
               state.pendingAfterTimer = null;
-              try { sendMidiAfterSteps(out, afterSteps, chSnapshot); } catch (_) {}
+              try { sendMidiAfterSteps(out, postSteps, chSnapshot); } catch (_) {}
             }, 65);
           }
           statusSuffix = "SENT";
@@ -1025,21 +1269,25 @@
         }
       }
 
+      if (wantsClock && out) startMidiClock(item.bpm);
+      else stopMidiClock();
+
       document.getElementById("oledCode").textContent = item.program;
       document.getElementById("oledLabel").textContent = item.label;
-      const metaParts = [];
-      if (item.key) metaParts.push(item.key);
-      if (item.bpm) metaParts.push(`${item.bpm} BPM`);
-      document.getElementById("oledMeta").textContent = metaParts.join(" · ");
+      document.getElementById("oledKey").textContent = item.key || "";
 
+      const extraParts = [];
       const afterTxt = formatMidiAfterSummary(item.midiAfter);
+      if (afterTxt) extraParts.push(afterTxt);
+      if (tempoSummaryParts.length) extraParts.push(tempoSummaryParts.join(" + "));
       const sub = document.getElementById("oledMidi");
-      sub.textContent = afterTxt
-        ? `${midi.summary} + ${afterTxt} · ${statusSuffix}`
+      sub.textContent = extraParts.length
+        ? `${midi.summary} + ${extraParts.join(" + ")} · ${statusSuffix}`
         : `${midi.summary} · [${midi.hexStr}] · ${statusSuffix}`;
       sub.classList.toggle("sent", sent);
 
       renderAll();
+      startVisualBeat(item.bpm);
     }
 
     function createPadElement(p, ref) {
@@ -1182,12 +1430,14 @@
       }
       document.getElementById("setChannel").value = String(state.midiChannel);
       document.getElementById("setOsMode").value = state.osMode;
+      document.getElementById("setTempoSync").value = state.tempoSyncMode;
       document.getElementById("setWakeLock").checked = state.wakeLockEnabled;
       document.getElementById("setJson").value = JSON.stringify({
         device: "Nord Electro 6D",
         setlist: "NFS Summer of Love",
         midiChannel: state.midiChannel,
         osMode: state.osMode,
+        tempoSyncMode: state.tempoSyncMode,
         starters: state.starters,
         patches: state.patches
       }, null, 2);
@@ -1202,6 +1452,10 @@
 
     ["editBank", "editPage", "editSlot"].forEach((id) => {
       document.getElementById(id).addEventListener("change", updateEditPreview);
+    });
+
+    document.getElementById("beatBtn").addEventListener("click", () => {
+      toggleBeatVisualMute();
     });
 
     document.getElementById("midiChip").addEventListener("click", () => {
@@ -1239,10 +1493,29 @@
         p.label = label;
         p.program = code;
         p.key = keyVal || null;
-        p.bpm = bpmRaw && Number.isFinite(Number(bpmRaw)) ? Math.round(Number(bpmRaw)) : null;
+        p.bpm = sanitizeBpm(bpmRaw);
         p.accent = document.getElementById("editAccent").value;
         saveState();
         renderAll();
+
+        if (sameRef(state.activeRef, state.editingRef)) {
+          document.getElementById("oledCode").textContent = p.program;
+          document.getElementById("oledLabel").textContent = p.label;
+          document.getElementById("oledKey").textContent = p.key || "";
+          startVisualBeat(p.bpm);
+          const out = getSelectedOutput();
+          if (out && p.bpm && (state.tempoSyncMode === "cc94" || state.tempoSyncMode === "both")) {
+            try {
+              const ch = Math.max(1, Math.min(16, Number(state.midiChannel) || 1)) - 1;
+              out.send([0xB0 | ch, 94, bpmToNordDelayCc94(p.bpm)]);
+            } catch (_) {}
+          }
+          if (out && p.bpm && (state.tempoSyncMode === "clock" || state.tempoSyncMode === "both")) {
+            startMidiClock(p.bpm);
+          } else {
+            stopMidiClock();
+          }
+        }
       }
       document.getElementById("editModal").classList.remove("open");
     });
@@ -1252,11 +1525,19 @@
     });
 
     document.getElementById("setReset").addEventListener("click", () => {
+      stopVisualBeat(true);
+      stopMidiClock();
       state.starters = structuredClone(remoteDefaults.starters);
       state.patches = structuredClone(remoteDefaults.patches);
       state.undoStack = [];
       state.activeRef = null;
+      state.beatVisualMuted = false;
       localStorage.removeItem(STORAGE_KEY);
+      document.getElementById("oledCode").textContent = "--:--";
+      document.getElementById("oledLabel").textContent = "Summer of Love · Select a Patch";
+      document.getElementById("oledKey").textContent = "";
+      document.getElementById("oledMidi").textContent = "Connect Pixel USB-C → Nord USB-B · Tap any pad";
+      document.getElementById("oledMidi").classList.remove("sent");
       renderAll();
       document.getElementById("settingsModal").classList.remove("open");
     });
@@ -1264,6 +1545,8 @@
     document.getElementById("setApply").addEventListener("click", () => {
       state.midiChannel = Number(document.getElementById("setChannel").value) || 1;
       state.osMode = document.getElementById("setOsMode").value;
+      const tempoMode = document.getElementById("setTempoSync").value;
+      if (TEMPO_SYNC_MODES.includes(tempoMode)) state.tempoSyncMode = tempoMode;
       state.wakeLockEnabled = document.getElementById("setWakeLock").checked;
       syncWakeLock();
       const devId = document.getElementById("setDevice").value;
@@ -1284,6 +1567,15 @@
       saveState();
       syncMidiStatus();
       renderAll();
+      const activeItem = getItem(state.activeRef);
+      if (activeItem) {
+        startVisualBeat(activeItem.bpm);
+        if (activeItem.bpm && (state.tempoSyncMode === "clock" || state.tempoSyncMode === "both")) {
+          startMidiClock(activeItem.bpm);
+        } else {
+          stopMidiClock();
+        }
+      }
       document.getElementById("settingsModal").classList.remove("open");
     });
 
