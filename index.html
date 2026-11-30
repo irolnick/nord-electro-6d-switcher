@@ -172,20 +172,6 @@
       flex-shrink: 0;
     }
 
-    .oled-sub {
-      margin-top: 2px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 10.5px;
-      color: var(--muted);
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .oled-sub.sent {
-      color: var(--green);
-    }
-
     .beat-pill {
       display: inline-flex;
       align-items: center;
@@ -649,7 +635,6 @@
           <span id="beatBpm"></span>
         </button>
       </div>
-      <div id="oledMidi" class="oled-sub">Connect Pixel USB-C → Nord USB-B · Tap any pad</div>
     </section>
 
     <section id="startersRow" class="starters" aria-label="Always-On Generic Patches"></section>
@@ -1203,7 +1188,6 @@
         return true;
       } catch (err) {
         updateMidiChip(false, "Tap to Allow MIDI");
-        document.getElementById("oledMidi").textContent = "Tap USB MIDI chip above & tap Allow in Chrome";
         return false;
       }
     }
@@ -1218,15 +1202,6 @@
       const chip = document.getElementById("midiChip");
       chip.classList.toggle("connected", connected);
       document.getElementById("midiChipText").textContent = text;
-    }
-
-    function formatMidiAfterSummary(steps) {
-      if (!Array.isArray(steps) || !steps.length) return "";
-      return steps.map((s) => {
-        if (s.type === "cc") return `CC${s.cc}=${s.value}`;
-        if (s.type === "bankPc") return `MSB${s.msb}/LSB${s.lsb}/PC${s.pc}`;
-        return "";
-      }).filter(Boolean).join(" + ");
     }
 
     function sendMidiAfterSteps(out, steps, channelOneBased) {
@@ -1274,19 +1249,11 @@
       const postSteps = Array.isArray(item.midiAfter) ? [...item.midiAfter] : [];
       const wantsCc94 = !!(item.bpm && (state.tempoSyncMode === "cc94" || state.tempoSyncMode === "both"));
       const wantsClock = !!(item.bpm && (state.tempoSyncMode === "clock" || state.tempoSyncMode === "both"));
-      let tempoSummaryParts = [];
       if (wantsCc94) {
-        const cc94Val = bpmToNordDelayCc94(item.bpm);
-        postSteps.push({ type: "cc", cc: 94, value: cc94Val });
-        tempoSummaryParts.push(`CC94=${cc94Val}`);
-      }
-      if (wantsClock) {
-        tempoSummaryParts.push(`CLK ${item.bpm}`);
+        postSteps.push({ type: "cc", cc: 94, value: bpmToNordDelayCc94(item.bpm) });
       }
 
       const out = getSelectedOutput();
-      let statusSuffix = "PREVIEW (NO USB)";
-      let sent = false;
       if (out) {
         try {
           for (const bytes of midi.msgs) out.send(bytes);
@@ -1298,11 +1265,7 @@
               try { sendMidiAfterSteps(out, postSteps, chSnapshot); } catch (_) {}
             }, 65);
           }
-          statusSuffix = "SENT";
-          sent = true;
-        } catch (e) {
-          statusSuffix = "SEND ERR";
-        }
+        } catch (_) {}
       }
 
       if (wantsClock && out) startMidiClock(item.bpm);
@@ -1311,16 +1274,6 @@
       document.getElementById("oledCode").textContent = item.program;
       document.getElementById("oledLabel").textContent = item.label;
       document.getElementById("oledKey").textContent = item.key || "";
-
-      const extraParts = [];
-      const afterTxt = formatMidiAfterSummary(item.midiAfter);
-      if (afterTxt) extraParts.push(afterTxt);
-      if (tempoSummaryParts.length) extraParts.push(tempoSummaryParts.join(" + "));
-      const sub = document.getElementById("oledMidi");
-      sub.textContent = extraParts.length
-        ? `${midi.summary} + ${extraParts.join(" + ")} · ${statusSuffix}`
-        : `${midi.summary} · [${midi.hexStr}] · ${statusSuffix}`;
-      sub.classList.toggle("sent", sent);
 
       renderAll();
       startVisualBeat(item.bpm);
@@ -1581,8 +1534,6 @@
       document.getElementById("oledCode").textContent = "--:--";
       document.getElementById("oledLabel").textContent = "Summer of Love · Select a Patch";
       document.getElementById("oledKey").textContent = "";
-      document.getElementById("oledMidi").textContent = "Connect Pixel USB-C → Nord USB-B · Tap any pad";
-      document.getElementById("oledMidi").classList.remove("sent");
       renderAll();
       document.getElementById("settingsModal").classList.remove("open");
     });
