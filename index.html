@@ -1,0 +1,1156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0D0E12" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="description" content="Nord Electro 6D USB MIDI Program Change Switcher with 4 always-on starter patches, 18-song setlist grid, Undo, and offline PWA support." />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <title>Nord Electro 6D — Patch Switcher</title>
+  <style>
+    :root {
+      --bg: #0d0e12;
+      --surface: #151821;
+      --pad-idle: #191d27;
+      --pad-border: #2b3140;
+      --pad-active-bg: #311018;
+      --nord-red: #d91e36;
+      --oled-bg: #10131a;
+      --oled-amber: #ffb547;
+      --text: #f4f6fa;
+      --muted: #8c95a8;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --teal: #14b8a6;
+      --blue: #3b82f6;
+      --steel: #4b5568;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      overflow: hidden;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    .nord-stripe {
+      height: 3px;
+      background: var(--nord-red);
+      flex-shrink: 0;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 12px 3px;
+      flex-shrink: 0;
+    }
+
+    .brand {
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      margin-right: auto;
+      white-space: nowrap;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 16px;
+      border: 1px solid var(--pad-border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      max-width: 165px;
+    }
+
+    .chip.connected {
+      background: #13261c;
+      border-color: #215a3a;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--amber);
+      flex-shrink: 0;
+    }
+
+    .chip.connected .dot {
+      background: var(--green);
+    }
+
+    .chip-label {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .icon-btn {
+      padding: 5px 9px;
+      border-radius: 8px;
+      border: 1px solid var(--pad-border);
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+    }
+
+    .icon-btn.active {
+      background: var(--oled-amber);
+      border-color: var(--oled-amber);
+      color: var(--bg);
+    }
+
+    .oled {
+      margin: 4px 12px 2px;
+      padding: 7px 11px;
+      border-radius: 10px;
+      border: 1px solid var(--pad-border);
+      background: var(--oled-bg);
+      flex-shrink: 0;
+    }
+
+    .oled-top {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .oled-code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 17px;
+      font-weight: 800;
+      color: var(--oled-amber);
+      flex-shrink: 0;
+    }
+
+    .oled-label {
+      font-size: 14px;
+      font-weight: 700;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .oled-meta {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--oled-amber);
+      flex-shrink: 0;
+    }
+
+    .oled-sub {
+      margin-top: 2px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 10.5px;
+      color: var(--muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .oled-sub.sent {
+      color: var(--green);
+    }
+
+    /* Always-on 4 generic starter pads */
+    .starters {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      padding: 5px 12px 4px;
+      flex-shrink: 0;
+    }
+
+    .starters .pad {
+      min-height: 54px;
+    }
+
+    .starters .pad-inner {
+      padding: 4px 7px 6px;
+    }
+
+    .starters .pad-code {
+      font-size: 10.5px;
+    }
+
+    .starters .pad-label {
+      font-size: 11.5px;
+      line-height: 1.12;
+    }
+
+    /* Main 18-song setlist grid */
+    .grid {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(6, 1fr);
+      gap: 7px;
+      padding: 4px 12px 5px;
+    }
+
+    @media (orientation: landscape) and (min-width: 560px) {
+      .grid {
+        grid-template-columns: repeat(6, 1fr);
+        grid-template-rows: repeat(3, 1fr);
+      }
+      .starters .pad {
+        min-height: 44px;
+      }
+    }
+
+    .pad {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      border-radius: 9px;
+      border: 1px solid var(--pad-border);
+      background: var(--pad-idle);
+      overflow: hidden;
+      padding: 0;
+      text-align: left;
+      color: var(--text);
+      cursor: pointer;
+      transition: transform 60ms ease, border-color 100ms ease, background-color 100ms ease;
+    }
+
+    .pad:active {
+      transform: scale(0.97);
+    }
+
+    .pad.active {
+      background: var(--pad-active-bg);
+      border: 2px solid var(--nord-red);
+    }
+
+    .pad.editing {
+      border-color: var(--oled-amber);
+    }
+
+    .pad-bar {
+      height: 3px;
+      width: 100%;
+      background: var(--steel);
+      flex-shrink: 0;
+    }
+
+    .pad-bar.red { background: var(--nord-red); }
+    .pad-bar.amber { background: var(--amber); }
+    .pad-bar.teal { background: var(--teal); }
+    .pad-bar.blue { background: var(--blue); }
+    .pad.active .pad-bar { background: var(--nord-red); }
+
+    .pad-inner {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 5px 8px 7px;
+      min-height: 0;
+    }
+
+    .pad-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+    }
+
+    .pad-code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--oled-amber);
+    }
+
+    .pad.active .pad-code {
+      color: #ffffff;
+    }
+
+    .pad-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .pad-key {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 1px 4px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.08);
+      color: #d6dceb;
+    }
+
+    .pad.active .pad-key {
+      background: rgba(255, 255, 255, 0.18);
+      color: #ffffff;
+    }
+
+    .pad-edit-icon {
+      font-size: 10px;
+      color: var(--oled-amber);
+    }
+
+    .pad-led {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #282e3c;
+      flex-shrink: 0;
+    }
+
+    .pad.active .pad-led {
+      background: var(--nord-red);
+      box-shadow: 0 0 6px var(--nord-red);
+    }
+
+    .pad-label {
+      font-size: 12.5px;
+      font-weight: 700;
+      line-height: 1.15;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      word-break: break-word;
+    }
+
+    .dock {
+      padding: 3px 12px 9px;
+      flex-shrink: 0;
+    }
+
+    .undo-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 15px;
+      border-radius: 11px;
+      border: 1px solid #3e475e;
+      background: #1f2433;
+      color: var(--text);
+      font-size: 13.5px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+    }
+
+    .undo-btn:disabled {
+      opacity: 0.45;
+      border-color: var(--pad-border);
+      background: var(--surface);
+      cursor: default;
+    }
+
+    .undo-btn:not(:disabled):active {
+      transform: scale(0.99);
+    }
+
+    .undo-sub {
+      margin-left: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--oled-amber);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .undo-btn:disabled .undo-sub {
+      color: var(--muted);
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 400px;
+      background: #161923;
+      border: 1px solid var(--pad-border);
+      border-radius: 14px;
+      padding: 18px;
+      color: var(--text);
+      max-height: 90dvh;
+      overflow-y: auto;
+    }
+
+    .modal h2 {
+      margin: 0 0 14px;
+      font-size: 16px;
+      font-weight: 800;
+    }
+
+    .field {
+      margin-bottom: 11px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--oled-amber);
+      margin-bottom: 5px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .field input, .field select, .field textarea {
+      width: 100%;
+      padding: 9px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--pad-border);
+      background: var(--oled-bg);
+      color: var(--text);
+      font-size: 14px;
+      font-family: inherit;
+    }
+
+    .field textarea {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11px;
+      min-height: 130px;
+    }
+
+    .row2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .row3 {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr 1fr;
+      gap: 8px;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    .btn {
+      padding: 9px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--pad-border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn.primary {
+      background: var(--nord-red);
+      border-color: var(--nord-red);
+      color: #fff;
+    }
+
+    .hint {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="nord-stripe"></div>
+
+    <header class="topbar">
+      <div class="brand">ELECTRO 6D</div>
+      <button id="midiChip" class="chip" type="button" title="Connect or pick USB MIDI output">
+        <span class="dot"></span>
+        <span id="midiChipText" class="chip-label">Connect MIDI</span>
+      </button>
+      <button id="editBtn" class="icon-btn" type="button">EDIT</button>
+      <button id="settingsBtn" class="icon-btn" type="button" aria-label="Settings">⚙</button>
+    </header>
+
+    <section class="oled" aria-live="polite">
+      <div class="oled-top">
+        <span id="oledCode" class="oled-code">--:--</span>
+        <span id="oledLabel" class="oled-label">Summer of Love · Select a Patch</span>
+        <span id="oledMeta" class="oled-meta"></span>
+      </div>
+      <div id="oledMidi" class="oled-sub">Connect Pixel USB-C → Nord USB-B · Tap any pad</div>
+    </section>
+
+    <section id="startersRow" class="starters" aria-label="Always-On Generic Patches"></section>
+
+    <main id="padGrid" class="grid" aria-label="18-Song Setlist Patches"></main>
+
+    <footer class="dock">
+      <button id="undoBtn" class="undo-btn" type="button" disabled>
+        <span>↶</span>
+        <span>UNDO</span>
+        <span id="undoSub" class="undo-sub">No previous patch</span>
+      </button>
+    </footer>
+  </div>
+
+  <!-- Edit Pad Modal -->
+  <div id="editModal" class="modal-backdrop">
+    <div class="modal">
+      <h2 id="editModalTitle">Edit Pad</h2>
+      <div class="field">
+        <label for="editLabel">Button Label</label>
+        <input id="editLabel" type="text" maxlength="40" />
+      </div>
+      <div class="field">
+        <label>Nord Program (Bank : Page · Slot)</label>
+        <div class="row3">
+          <select id="editBank"></select>
+          <select id="editPage"></select>
+          <select id="editSlot"></select>
+        </div>
+      </div>
+      <div class="row2">
+        <div class="field">
+          <label for="editKey">Key (Optional)</label>
+          <input id="editKey" type="text" maxlength="6" placeholder="e.g. Em" />
+        </div>
+        <div class="field">
+          <label for="editBpm">BPM (Optional)</label>
+          <input id="editBpm" type="number" min="30" max="280" placeholder="e.g. 120" />
+        </div>
+      </div>
+      <div class="field">
+        <label for="editAccent">Accent Color</label>
+        <select id="editAccent">
+          <option value="neutral">Neutral (Steel)</option>
+          <option value="red">Piano (Nord Red)</option>
+          <option value="amber">Organ (Amber)</option>
+          <option value="teal">Rhodes / Set 2 (Teal)</option>
+          <option value="blue">Set 1 (Blue)</option>
+        </select>
+      </div>
+      <div id="editPreview" class="hint"></div>
+      <div class="modal-actions">
+        <button id="editCancel" class="btn" type="button">Cancel</button>
+        <button id="editSave" class="btn primary" type="button">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="modal-backdrop">
+    <div class="modal">
+      <h2>MIDI &amp; Stage Settings</h2>
+      <div class="field">
+        <label for="setDevice">USB MIDI Output Device</label>
+        <select id="setDevice"></select>
+      </div>
+      <div class="field">
+        <label for="setChannel">Nord Global MIDI Channel</label>
+        <select id="setChannel"></select>
+      </div>
+      <div class="field">
+        <label for="setOsMode">Nord Electro 6 OS Mapping</label>
+        <select id="setOsMode">
+          <option value="v2">OS v2.x (LSB 0–3, PC 0–127) — Default</option>
+          <option value="v1">OS v1.x Legacy (LSB 0–25, PC 0–15)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label style="display:flex;align-items:center;gap:8px;text-transform:none;font-size:13px;color:var(--text);cursor:pointer;">
+          <input id="setWakeLock" type="checkbox" style="width:auto;margin:0;" checked />
+          Keep Screen Awake on Stage (Wake Lock)
+        </label>
+      </div>
+      <div class="field">
+        <label for="setJson">Full Patch Config JSON (Import / Export)</label>
+        <textarea id="setJson"></textarea>
+      </div>
+      <p class="hint">
+        Nord Setup: System #11 Channel → Global (Ch 1), System #12 PC Mode → Rcv or Snd/Rcv.
+        Tip: In Chrome on your Pixel, tap ⋮ → <strong>Add to Home screen / Install app</strong> for full-screen offline use on stage.
+      </p>
+      <div class="modal-actions">
+        <button id="setReset" class="btn" type="button">Reset Defaults</button>
+        <button id="setClose" class="btn" type="button">Close</button>
+        <button id="setApply" class="btn primary" type="button">Save &amp; Apply</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "nord_electro6d_switcher_v2";
+
+    const DEFAULT_STARTERS = [
+      { id: "S1", label: "Default Piano",  program: "Z:11", key: null, bpm: null, accent: "red" },
+      { id: "S2", label: "Default Organ",  program: "Z:31", key: null, bpm: null, accent: "amber" },
+      { id: "S3", label: "Default Rhodes", program: "Z:21", key: null, bpm: null, accent: "teal" },
+      { id: "S4", label: "Anderton Organ", program: "Z:34", key: null, bpm: null, accent: "amber" }
+    ];
+
+    const DEFAULT_PATCHES = [
+      { id: 1,  set: 1, label: "Uncle John's Band",                key: "C",   bpm: 132, program: "A:11", accent: "blue" },
+      { id: 2,  set: 1, label: "Happy Together",                   key: "Em",  bpm: 120, program: "A:12", accent: "blue" },
+      { id: 3,  set: 1, label: "All You Need is Love",             key: "G",   bpm: 104, program: "A:13", accent: "blue" },
+      { id: 4,  set: 1, label: "Piece Of My Heart",                key: "Eb",  bpm: 161, program: "A:14", accent: "blue" },
+      { id: 5,  set: 1, label: "A Whiter Shade Of Pale",           key: "C",   bpm: 150, program: "A:21", accent: "blue" },
+      { id: 6,  set: 1, label: "59th Street Bridge Song",          key: "C",   bpm: 76,  program: "A:22", accent: "blue" },
+      { id: 7,  set: 1, label: "Little Wing",                      key: "C#m", bpm: 71,  program: "A:23", accent: "blue" },
+      { id: 8,  set: 1, label: "Monkees Theme",                    key: "C",   bpm: 83,  program: "A:24", accent: "blue" },
+      { id: 9,  set: 1, label: "Pleasant Valley Sunday",           key: "A",   bpm: 180, program: "A:31", accent: "blue" },
+      { id: 10, set: 1, label: "I Heard It Through The Grapevine", key: "Eb",  bpm: 117, program: "A:32", accent: "blue" },
+      { id: 11, set: 2, label: "I'm A Believer",                   key: "G",   bpm: 79,  program: "A:33", accent: "teal" },
+      { id: 12, set: 2, label: "Somebody To Love",                 key: "F#m", bpm: 132, program: "A:34", accent: "teal" },
+      { id: 13, set: 2, label: "For What Its Worth",               key: "D",   bpm: 99,  program: "A:41", accent: "teal" },
+      { id: 14, set: 2, label: "Paint It Black",                   key: "Em",  bpm: 159, program: "A:42", accent: "teal" },
+      { id: 15, set: 2, label: "She's A Rainbow",                  key: "B",   bpm: 109, program: "A:43", accent: "teal" },
+      { id: 16, set: 2, label: "Get Together",                     key: "A",   bpm: 103, program: "A:44", accent: "teal" },
+      { id: 17, set: 2, label: "California Dreamin'",              key: "Em",  bpm: 112, program: "B:11", accent: "teal" },
+      { id: 18, set: 2, label: "Dancing In The Street",            key: "Eb",  bpm: 126, program: "B:12", accent: "teal" }
+    ];
+
+    function parseNordAddress(raw) {
+      const cleaned = String(raw || "").trim().toUpperCase().replace(/[:\-\s]/g, "");
+      if (!/^[A-Z][1-4][1-4]$/.test(cleaned)) {
+        throw new Error("Invalid Nord program: " + raw);
+      }
+      const bank = cleaned[0];
+      const page = Number(cleaned[1]);
+      const slot = Number(cleaned[2]);
+      const bankIndex = bank.charCodeAt(0) - 65;
+      const linearIndex = bankIndex * 16 + (page - 1) * 4 + (slot - 1);
+      return { bank, page, slot, bankIndex, linearIndex, code: `${bank}:${page}${slot}` };
+    }
+
+    function encodeNordMidi(programStr, channelOneBased, osMode) {
+      const addr = parseNordAddress(programStr);
+      const ch = Math.max(1, Math.min(16, Number(channelOneBased) || 1)) - 1;
+      const msb = 0;
+      const lsb = osMode === "v1" ? addr.bankIndex : Math.floor(addr.linearIndex / 128);
+      const pc = osMode === "v1" ? (addr.page - 1) * 4 + (addr.slot - 1) : addr.linearIndex % 128;
+      const ccStatus = 0xB0 | ch;
+      const pcStatus = 0xC0 | ch;
+      const hex = (b) => b.toString(16).toUpperCase().padStart(2, "0");
+      return {
+        addr,
+        channel: ch + 1,
+        msb, lsb, pc,
+        msgs: [[ccStatus, 0x00, msb], [ccStatus, 0x20, lsb], [pcStatus, pc]],
+        summary: `CH ${ch + 1} · MSB ${msb} · LSB ${lsb} · PC ${pc}`,
+        hexStr: `${hex(ccStatus)} 00 ${hex(msb)} · ${hex(ccStatus)} 20 ${hex(lsb)} · ${hex(pcStatus)} ${hex(pc)}`
+      };
+    }
+
+    let remoteDefaults = {
+      starters: structuredClone(DEFAULT_STARTERS),
+      patches: structuredClone(DEFAULT_PATCHES)
+    };
+
+    const state = {
+      starters: structuredClone(DEFAULT_STARTERS),
+      patches: structuredClone(DEFAULT_PATCHES),
+      midiChannel: 1,
+      osMode: "v2",
+      wakeLockEnabled: true,
+      wakeLockSentinel: null,
+      activeRef: null,   // { group: 'starters'|'patches', index: number }
+      undoStack: [],     // array of { group, index }
+      editMode: false,
+      editingRef: null,
+      midiAccess: null,
+      selectedOutputId: null
+    };
+
+    function normalizeList(arr, fallbacks) {
+      return fallbacks.map((fb, i) => {
+        const p = (Array.isArray(arr) && arr[i]) ? arr[i] : fb;
+        let code = fb.program;
+        try { code = parseNordAddress(p.program).code; } catch (_) {}
+        const bpmVal = p.bpm != null && p.bpm !== "" && Number.isFinite(Number(p.bpm)) ? Math.round(Number(p.bpm)) : null;
+        const keyVal = p.key ? String(p.key).trim() : null;
+        return {
+          id: fb.id,
+          set: fb.set || null,
+          label: String(p.label || fb.label).trim(),
+          program: code,
+          key: keyVal || null,
+          bpm: bpmVal,
+          accent: ["red", "amber", "teal", "blue", "neutral"].includes(p.accent) ? p.accent : fb.accent
+        };
+      });
+    }
+
+    function getItem(ref) {
+      if (!ref) return null;
+      return ref.group === "starters" ? state.starters[ref.index] : state.patches[ref.index];
+    }
+
+    function sameRef(a, b) {
+      return !!(a && b && a.group === b.group && a.index === b.index);
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return false;
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed.starters) && parsed.starters.length > 0) {
+          state.starters = normalizeList(parsed.starters, DEFAULT_STARTERS);
+        }
+        if (Array.isArray(parsed.patches) && parsed.patches.length > 0) {
+          state.patches = normalizeList(parsed.patches, DEFAULT_PATCHES);
+        }
+        if (parsed.midiChannel) state.midiChannel = Number(parsed.midiChannel);
+        if (parsed.osMode === "v1" || parsed.osMode === "v2") state.osMode = parsed.osMode;
+        if (typeof parsed.wakeLockEnabled === "boolean") state.wakeLockEnabled = parsed.wakeLockEnabled;
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          device: "Nord Electro 6D",
+          setlist: "NFS Summer of Love",
+          midiChannel: state.midiChannel,
+          osMode: state.osMode,
+          wakeLockEnabled: state.wakeLockEnabled,
+          starters: state.starters,
+          patches: state.patches
+        }));
+      } catch (_) {}
+    }
+
+    async function loadRemoteDefaults(applyIfNoSaved) {
+      try {
+        const resp = await fetch("./patches.json", { cache: "no-cache" });
+        if (!resp.ok) return;
+        const data = await resp.json();
+        if (Array.isArray(data.starters) && data.starters.length > 0) {
+          remoteDefaults.starters = normalizeList(data.starters, DEFAULT_STARTERS);
+        }
+        const arr = Array.isArray(data) ? data : data.patches;
+        if (Array.isArray(arr) && arr.length > 0) {
+          remoteDefaults.patches = normalizeList(arr, DEFAULT_PATCHES);
+        }
+        if (applyIfNoSaved) {
+          state.starters = structuredClone(remoteDefaults.starters);
+          state.patches = structuredClone(remoteDefaults.patches);
+          if (data.midiChannel) state.midiChannel = Number(data.midiChannel);
+          if (data.osMode === "v1" || data.osMode === "v2") state.osMode = data.osMode;
+          renderAll();
+        }
+      } catch (_) {}
+    }
+
+    async function syncWakeLock() {
+      if (!("wakeLock" in navigator)) return;
+      if (!state.wakeLockEnabled) {
+        if (state.wakeLockSentinel) {
+          try { await state.wakeLockSentinel.release(); } catch (_) {}
+          state.wakeLockSentinel = null;
+        }
+        return;
+      }
+      if (document.visibilityState !== "visible" || state.wakeLockSentinel) return;
+      try {
+        state.wakeLockSentinel = await navigator.wakeLock.request("screen");
+        state.wakeLockSentinel.addEventListener("release", () => {
+          state.wakeLockSentinel = null;
+        });
+      } catch (_) {}
+    }
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") syncWakeLock();
+    });
+
+    function getSelectedOutput() {
+      if (!state.midiAccess) return null;
+      const outputs = Array.from(state.midiAccess.outputs.values());
+      if (!outputs.length) return null;
+      if (state.selectedOutputId) {
+        const found = outputs.find((o) => o.id === state.selectedOutputId);
+        if (found) return found;
+      }
+      outputs.sort((a, b) => {
+        const score = (o) => /nord|clavia|electro/i.test(`${o.name} ${o.manufacturer}`) ? 10 : 0;
+        return score(b) - score(a);
+      });
+      state.selectedOutputId = outputs[0].id;
+      return outputs[0];
+    }
+
+    async function connectWebMidi() {
+      if (!navigator.requestMIDIAccess) {
+        updateMidiChip(false, "Web MIDI N/A");
+        return false;
+      }
+      try {
+        state.midiAccess = await navigator.requestMIDIAccess({ sysex: false });
+        state.midiAccess.onstatechange = () => syncMidiStatus();
+        syncMidiStatus();
+        return true;
+      } catch (err) {
+        updateMidiChip(false, "Tap to Allow MIDI");
+        document.getElementById("oledMidi").textContent = "Tap USB MIDI chip above & tap Allow in Chrome";
+        return false;
+      }
+    }
+
+    function syncMidiStatus() {
+      const out = getSelectedOutput();
+      if (out) updateMidiChip(true, out.name || "USB MIDI");
+      else updateMidiChip(false, "No USB MIDI");
+    }
+
+    function updateMidiChip(connected, text) {
+      const chip = document.getElementById("midiChip");
+      chip.classList.toggle("connected", connected);
+      document.getElementById("midiChipText").textContent = text;
+    }
+
+    async function triggerPad(ref, pushUndo = true) {
+      const item = getItem(ref);
+      if (!item) return;
+      syncWakeLock();
+
+      if (!state.midiAccess && navigator.requestMIDIAccess && window.isSecureContext) {
+        await connectWebMidi();
+      }
+
+      if (pushUndo && state.activeRef && !sameRef(state.activeRef, ref)) {
+        state.undoStack.push(state.activeRef);
+        if (state.undoStack.length > 32) state.undoStack.shift();
+      }
+      state.activeRef = ref;
+
+      const midi = encodeNordMidi(item.program, state.midiChannel, state.osMode);
+      if (navigator.vibrate) navigator.vibrate(12);
+
+      const out = getSelectedOutput();
+      let statusSuffix = "PREVIEW (NO USB)";
+      let sent = false;
+      if (out) {
+        try {
+          for (const bytes of midi.msgs) out.send(bytes);
+          statusSuffix = "SENT";
+          sent = true;
+        } catch (e) {
+          statusSuffix = "SEND ERR";
+        }
+      }
+
+      document.getElementById("oledCode").textContent = item.program;
+      document.getElementById("oledLabel").textContent = item.label;
+      const metaParts = [];
+      if (item.key) metaParts.push(item.key);
+      if (item.bpm) metaParts.push(`${item.bpm} BPM`);
+      document.getElementById("oledMeta").textContent = metaParts.join(" · ");
+
+      const sub = document.getElementById("oledMidi");
+      sub.textContent = `${midi.summary} · [${midi.hexStr}] · ${statusSuffix}`;
+      sub.classList.toggle("sent", sent);
+
+      renderAll();
+    }
+
+    function createPadElement(p, ref) {
+      const isActive = sameRef(state.activeRef, ref);
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "pad" + (isActive ? " active" : "") + (state.editMode ? " editing" : "");
+
+      const rightBadge = state.editMode
+        ? `<span class="pad-edit-icon">✎</span>`
+        : (p.key ? `<span class="pad-key"></span>` : "");
+
+      btn.innerHTML = `
+        <span class="pad-bar ${p.accent}"></span>
+        <span class="pad-inner">
+          <span class="pad-meta">
+            <span class="pad-code"></span>
+            <span class="pad-right">
+              ${rightBadge}
+              <span class="pad-led"></span>
+            </span>
+          </span>
+          <span class="pad-label"></span>
+        </span>
+      `;
+      btn.querySelector(".pad-code").textContent = p.program;
+      if (!state.editMode && p.key) {
+        btn.querySelector(".pad-key").textContent = p.key;
+      }
+      btn.querySelector(".pad-label").textContent = p.label;
+
+      let holdTimer = null;
+      let held = false;
+      btn.addEventListener("pointerdown", () => {
+        held = false;
+        holdTimer = setTimeout(() => {
+          held = true;
+          openEditModal(ref);
+        }, 520);
+      });
+      const cancelHold = () => { if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; } };
+      btn.addEventListener("pointerup", cancelHold);
+      btn.addEventListener("pointerleave", cancelHold);
+      btn.addEventListener("pointercancel", cancelHold);
+
+      btn.addEventListener("click", () => {
+        if (held) return;
+        if (state.editMode) openEditModal(ref);
+        else triggerPad(ref, true);
+      });
+
+      return btn;
+    }
+
+    function renderAll() {
+      const startersRow = document.getElementById("startersRow");
+      startersRow.innerHTML = "";
+      state.starters.forEach((p, idx) => {
+        startersRow.appendChild(createPadElement(p, { group: "starters", index: idx }));
+      });
+
+      const grid = document.getElementById("padGrid");
+      grid.innerHTML = "";
+      state.patches.forEach((p, idx) => {
+        grid.appendChild(createPadElement(p, { group: "patches", index: idx }));
+      });
+
+      renderUndo();
+    }
+
+    function renderUndo() {
+      const btn = document.getElementById("undoBtn");
+      const sub = document.getElementById("undoSub");
+      if (!state.undoStack.length) {
+        btn.disabled = true;
+        sub.textContent = "No previous patch";
+      } else {
+        const prev = getItem(state.undoStack[state.undoStack.length - 1]);
+        btn.disabled = false;
+        const depth = state.undoStack.length > 1 ? ` (${state.undoStack.length})` : "";
+        sub.textContent = `${prev.program} · ${prev.label}${depth}`;
+      }
+    }
+
+    function populatePickers() {
+      const bankSel = document.getElementById("editBank");
+      for (let i = 0; i < 26; i++) {
+        const ch = String.fromCharCode(65 + i);
+        bankSel.add(new Option(`Bank ${ch}`, ch));
+      }
+      ["editPage", "editSlot"].forEach((id) => {
+        const sel = document.getElementById(id);
+        for (let n = 1; n <= 4; n++) sel.add(new Option(`${id === "editPage" ? "Page" : "Slot"} ${n}`, String(n)));
+      });
+      const chSel = document.getElementById("setChannel");
+      for (let c = 1; c <= 16; c++) chSel.add(new Option(`Channel ${c}${c === 1 ? " (Default)" : ""}`, String(c)));
+    }
+
+    function updateEditPreview() {
+      const code = `${document.getElementById("editBank").value}:${document.getElementById("editPage").value}${document.getElementById("editSlot").value}`;
+      const midi = encodeNordMidi(code, state.midiChannel, state.osMode);
+      document.getElementById("editPreview").textContent = `${code} → ${midi.summary} (${midi.hexStr})`;
+    }
+
+    function openEditModal(ref) {
+      state.editingRef = ref;
+      const p = getItem(ref);
+      const addr = parseNordAddress(p.program);
+      document.getElementById("editModalTitle").textContent =
+        ref.group === "starters" ? `Edit Starter ${ref.index + 1}` : `Edit Song ${String(ref.index + 1).padStart(2, "0")}`;
+      document.getElementById("editLabel").value = p.label;
+      document.getElementById("editBank").value = addr.bank;
+      document.getElementById("editPage").value = String(addr.page);
+      document.getElementById("editSlot").value = String(addr.slot);
+      document.getElementById("editKey").value = p.key || "";
+      document.getElementById("editBpm").value = p.bpm != null ? String(p.bpm) : "";
+      document.getElementById("editAccent").value = p.accent;
+      updateEditPreview();
+      document.getElementById("editModal").classList.add("open");
+    }
+
+    function openSettingsModal() {
+      const devSel = document.getElementById("setDevice");
+      devSel.innerHTML = "";
+      const outputs = state.midiAccess ? Array.from(state.midiAccess.outputs.values()) : [];
+      if (!outputs.length) {
+        devSel.add(new Option("No USB MIDI device connected", ""));
+      } else {
+        outputs.forEach((o) => devSel.add(new Option(o.name || o.id, o.id)));
+        if (state.selectedOutputId) devSel.value = state.selectedOutputId;
+      }
+      document.getElementById("setChannel").value = String(state.midiChannel);
+      document.getElementById("setOsMode").value = state.osMode;
+      document.getElementById("setWakeLock").checked = state.wakeLockEnabled;
+      document.getElementById("setJson").value = JSON.stringify({
+        device: "Nord Electro 6D",
+        setlist: "NFS Summer of Love",
+        midiChannel: state.midiChannel,
+        osMode: state.osMode,
+        starters: state.starters,
+        patches: state.patches
+      }, null, 2);
+      document.getElementById("settingsModal").classList.add("open");
+    }
+
+    // Wire events
+    populatePickers();
+    const hadLocalState = loadState();
+    renderAll();
+    loadRemoteDefaults(!hadLocalState);
+
+    ["editBank", "editPage", "editSlot"].forEach((id) => {
+      document.getElementById(id).addEventListener("change", updateEditPreview);
+    });
+
+    document.getElementById("midiChip").addEventListener("click", () => {
+      if (!state.midiAccess) connectWebMidi();
+      else openSettingsModal();
+    });
+
+    document.getElementById("editBtn").addEventListener("click", () => {
+      state.editMode = !state.editMode;
+      const btn = document.getElementById("editBtn");
+      btn.textContent = state.editMode ? "DONE" : "EDIT";
+      btn.classList.toggle("active", state.editMode);
+      renderAll();
+    });
+
+    document.getElementById("settingsBtn").addEventListener("click", openSettingsModal);
+
+    document.getElementById("undoBtn").addEventListener("click", () => {
+      if (!state.undoStack.length) return;
+      const prevRef = state.undoStack.pop();
+      triggerPad(prevRef, false);
+    });
+
+    document.getElementById("editCancel").addEventListener("click", () => {
+      document.getElementById("editModal").classList.remove("open");
+    });
+
+    document.getElementById("editSave").addEventListener("click", () => {
+      const p = getItem(state.editingRef);
+      if (p) {
+        const label = document.getElementById("editLabel").value.trim() || p.label;
+        const code = `${document.getElementById("editBank").value}:${document.getElementById("editPage").value}${document.getElementById("editSlot").value}`;
+        const keyVal = document.getElementById("editKey").value.trim();
+        const bpmRaw = document.getElementById("editBpm").value.trim();
+        p.label = label;
+        p.program = code;
+        p.key = keyVal || null;
+        p.bpm = bpmRaw && Number.isFinite(Number(bpmRaw)) ? Math.round(Number(bpmRaw)) : null;
+        p.accent = document.getElementById("editAccent").value;
+        saveState();
+        renderAll();
+      }
+      document.getElementById("editModal").classList.remove("open");
+    });
+
+    document.getElementById("setClose").addEventListener("click", () => {
+      document.getElementById("settingsModal").classList.remove("open");
+    });
+
+    document.getElementById("setReset").addEventListener("click", () => {
+      state.starters = structuredClone(remoteDefaults.starters);
+      state.patches = structuredClone(remoteDefaults.patches);
+      state.undoStack = [];
+      state.activeRef = null;
+      localStorage.removeItem(STORAGE_KEY);
+      renderAll();
+      document.getElementById("settingsModal").classList.remove("open");
+    });
+
+    document.getElementById("setApply").addEventListener("click", () => {
+      state.midiChannel = Number(document.getElementById("setChannel").value) || 1;
+      state.osMode = document.getElementById("setOsMode").value;
+      state.wakeLockEnabled = document.getElementById("setWakeLock").checked;
+      syncWakeLock();
+      const devId = document.getElementById("setDevice").value;
+      if (devId) state.selectedOutputId = devId;
+      try {
+        const parsed = JSON.parse(document.getElementById("setJson").value);
+        if (Array.isArray(parsed.starters) && parsed.starters.length > 0) {
+          state.starters = normalizeList(parsed.starters, DEFAULT_STARTERS);
+        }
+        const arr = Array.isArray(parsed) ? parsed : parsed.patches;
+        if (Array.isArray(arr) && arr.length > 0) {
+          state.patches = normalizeList(arr, DEFAULT_PATCHES);
+        }
+      } catch (e) {
+        alert("Invalid JSON: " + e.message);
+        return;
+      }
+      saveState();
+      syncMidiStatus();
+      renderAll();
+      document.getElementById("settingsModal").classList.remove("open");
+    });
+
+    // Register Service Worker for offline stage use
+    if ("serviceWorker" in navigator && window.isSecureContext) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+
+    // Attempt Web MIDI auto-connect on load if secure context
+    if (navigator.requestMIDIAccess && window.isSecureContext) {
+      connectWebMidi();
+    }
+  </script>
+</body>
+</html>
