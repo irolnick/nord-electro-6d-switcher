@@ -14,7 +14,7 @@
     { "id": 2,  "set": 1, "label": "Happy Together",                   "key": "Em",  "bpm": 120, "program": "Z:31", "accent": "blue" },
     { "id": 3,  "set": 1, "label": "All You Need is Love",             "key": "G",   "bpm": 104, "program": "Z:33", "accent": "blue" },
     { "id": 4,  "set": 1, "label": "Piece Of My Heart",                "key": "Eb",  "bpm": 161, "program": "Z:21", "accent": "blue" },
-    { "id": 5,  "set": 1, "label": "A Whiter Shade Of Pale",           "key": "C",   "bpm": 150, "program": "S:21", "accent": "blue" },
+    { "id": 5,  "set": 1, "label": "A Whiter Shade Of Pale",           "key": "C",   "bpm": 75,  "program": "S:21", "accent": "blue" },
     { "id": 6,  "set": 1, "label": "59th Street Bridge Song",          "key": "C",   "bpm": 76,  "program": "Z:11", "accent": "blue" },
     { "id": 7,  "set": 1, "label": "Little Wing",                      "key": "C#m", "bpm": 71,  "program": "Z:11", "accent": "blue" },
     { "id": 8,  "set": 1, "label": "Monkees Theme",                    "key": "C",   "bpm": 83,  "program": "Z:11", "accent": "blue" },
