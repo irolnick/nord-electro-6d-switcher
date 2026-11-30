@@ -1,4 +1,4 @@
-const CACHE_NAME = "nord-electro6d-v9";
+const CACHE_NAME = "nord-electro6d-v10";
 const PRECACHE_URLS = [
   "./",
   "./index.html",
@@ -10,7 +10,9 @@ const PRECACHE_URLS = [
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_URLS))
+    caches.open(CACHE_NAME).then((cache) =>
+      cache.addAll(PRECACHE_URLS.map((url) => new Request(url, { cache: "no-cache" })))
+    )
   );
   self.skipWaiting();
 });
@@ -24,12 +26,12 @@ self.addEventListener("activate", (event) => {
   self.clients.claim();
 });
 
-// Network-first for HTML/JSON so updates propagate immediately when online,
+// Network-first with HTTP cache revalidation so GitHub Pages updates propagate immediately,
 // with automatic offline cache fallback on stage with no signal.
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   event.respondWith(
-    fetch(event.request)
+    fetch(event.request, { cache: "no-cache" })
       .then((response) => {
         if (response && response.ok && response.type === "basic") {
           const clone = response.clone();

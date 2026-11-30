@@ -1764,9 +1764,17 @@
       document.getElementById("settingsModal").classList.remove("open");
     });
 
-    // Register Service Worker for offline stage use
+    // Register Service Worker for offline stage use (bypass HTTP cache for SW updates)
     if ("serviceWorker" in navigator && window.isSecureContext) {
-      navigator.serviceWorker.register("./sw.js").catch(() => {});
+      let swReloading = false;
+      navigator.serviceWorker.addEventListener("controllerchange", () => {
+        if (swReloading) return;
+        swReloading = true;
+        window.location.reload();
+      });
+      navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" })
+        .then((reg) => reg.update().catch(() => {}))
+        .catch(() => {});
     }
 
     // Attempt Web MIDI auto-connect on load if secure context
