@@ -166,8 +166,8 @@
 
     .oled-meta {
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 11px;
-      font-weight: 700;
+      font-size: 13.5px;
+      font-weight: 800;
       color: var(--oled-amber);
       flex-shrink: 0;
     }
@@ -280,7 +280,7 @@
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      padding: 5px 8px 7px;
+      padding: 5px 7px 7px;
       min-height: 0;
     }
 
@@ -288,13 +288,13 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 4px;
+      gap: 3px;
     }
 
     .pad-code-wrap {
       display: inline-flex;
       align-items: center;
-      gap: 4px;
+      gap: 3px;
       min-width: 0;
     }
 
@@ -307,9 +307,9 @@
 
     .pad-mod {
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 9px;
+      font-size: 8.5px;
       font-weight: 800;
-      padding: 1px 4px;
+      padding: 1px 3px;
       border-radius: 4px;
       background: rgba(245, 158, 11, 0.2);
       color: #ffd080;
@@ -327,21 +327,24 @@
     .pad-right {
       display: inline-flex;
       align-items: center;
-      gap: 4px;
+      gap: 3px;
+      flex-shrink: 0;
     }
 
     .pad-key {
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 10px;
+      font-size: 15px;
       font-weight: 800;
-      padding: 1px 4px;
-      border-radius: 4px;
-      background: rgba(255, 255, 255, 0.08);
-      color: #d6dceb;
+      line-height: 1.05;
+      padding: 2px 5px;
+      border-radius: 5px;
+      background: rgba(255, 255, 255, 0.12);
+      color: #f4f6fa;
+      white-space: nowrap;
     }
 
     .pad.active .pad-key {
-      background: rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.22);
       color: #ffffff;
     }
 
