@@ -67,12 +67,26 @@
       flex-shrink: 0;
     }
 
-    .brand {
-      font-size: 13px;
-      font-weight: 800;
-      letter-spacing: 0.14em;
+    .setlist-select {
       margin-right: auto;
-      white-space: nowrap;
+      min-width: 0;
+      max-width: 155px;
+      padding: 5px 8px;
+      border-radius: 8px;
+      border: 1px solid var(--pad-border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      font-family: inherit;
+      cursor: pointer;
+      text-overflow: ellipsis;
+    }
+
+    .setlist-select:focus {
+      outline: 1px solid var(--oled-amber);
+      border-color: var(--oled-amber);
     }
 
     .chip {
@@ -282,7 +296,7 @@
       line-height: 1.18;
     }
 
-    /* Main 18-song setlist grid */
+    /* Main setlist grid (18-pad default, auto-scales for smaller setlists) */
     .grid {
       flex: 1;
       min-height: 0;
@@ -293,10 +307,46 @@
       padding: 4px 12px 5px;
     }
 
+    .grid.grid-medium {
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(4, 1fr);
+    }
+
+    .grid.grid-compact {
+      grid-template-columns: repeat(2, 1fr);
+      grid-template-rows: repeat(4, 1fr);
+      gap: 10px;
+    }
+
+    .grid.grid-compact .pad-inner {
+      padding: 10px 12px 12px;
+    }
+
+    .grid.grid-compact .pad-code {
+      font-size: 14px;
+    }
+
+    .grid.grid-compact .pad-key {
+      font-size: 18px;
+    }
+
+    .grid.grid-compact .pad-label {
+      font-size: 20px;
+      line-height: 1.15;
+    }
+
     @media (orientation: landscape) and (min-width: 560px) {
       .grid {
         grid-template-columns: repeat(6, 1fr);
         grid-template-rows: repeat(3, 1fr);
+      }
+      .grid.grid-medium {
+        grid-template-columns: repeat(4, 1fr);
+        grid-template-rows: repeat(3, 1fr);
+      }
+      .grid.grid-compact {
+        grid-template-columns: repeat(4, 1fr);
+        grid-template-rows: repeat(2, 1fr);
       }
       .starters .pad {
         min-height: 44px;
@@ -616,7 +666,7 @@
     <div class="nord-stripe"></div>
 
     <header class="topbar">
-      <div class="brand">ELECTRO 6D</div>
+      <select id="setlistSelect" class="setlist-select" aria-label="Select setlist"></select>
       <button id="midiChip" class="chip" type="button" title="Connect or pick USB MIDI output">
         <span class="dot"></span>
         <span id="midiChipText" class="chip-label">Connect MIDI</span>
@@ -787,6 +837,22 @@
       { id: 18, set: 2, label: "Dancing In The Street",            key: "Eb",  bpm: 126, program: "X:32", accent: "teal" }
     ];
 
+    const DEFAULT_ESSENTIALS = [
+      { id: 1, label: "Piano",       program: "Z:11", key: null, bpm: null, accent: "red" },
+      { id: 2, label: "Rhodes",      program: "Z:21", key: null, bpm: null, accent: "teal" },
+      { id: 3, label: "Dist. EP",    program: "Z:22", key: null, bpm: null, accent: "teal" },
+      { id: 4, label: "Wurli",       program: "Z:24", key: null, bpm: null, accent: "teal" },
+      { id: 5, label: "Organ",       program: "Z:31", key: null, bpm: null, accent: "amber" },
+      { id: 6, label: "Dist Organ",  program: "Z:32", key: null, bpm: null, accent: "amber" },
+      { id: 7, label: "Split Organ", program: "Z:33", key: null, bpm: null, accent: "amber" },
+      { id: 8, label: "Anderton",    program: "Z:34", key: null, bpm: null, accent: "amber" }
+    ];
+
+    const DEFAULT_SETLISTS = [
+      { id: "summer-of-love", name: "Summer of Love", patches: DEFAULT_PATCHES },
+      { id: "essentials",     name: "Essentials (8)", patches: DEFAULT_ESSENTIALS }
+    ];
+
     function parseNordAddress(raw) {
       const cleaned = String(raw || "").trim().toUpperCase().replace(/[:\-\s]/g, "");
       if (!/^[A-Z][1-4][1-4]$/.test(cleaned)) {
@@ -821,14 +887,16 @@
 
     let remoteDefaults = {
       starters: structuredClone(DEFAULT_STARTERS),
-      patches: structuredClone(DEFAULT_PATCHES)
+      setlists: structuredClone(DEFAULT_SETLISTS),
+      defaultSetlist: "summer-of-love"
     };
 
     const TEMPO_SYNC_MODES = ["cc94", "clock", "both", "off"];
 
     const state = {
       starters: structuredClone(DEFAULT_STARTERS),
-      patches: structuredClone(DEFAULT_PATCHES),
+      setlists: structuredClone(DEFAULT_SETLISTS),
+      activeSetlistId: "summer-of-love",
       midiChannel: 1,
       osMode: "v2",
       tempoSyncMode: "cc94", // 'cc94' | 'clock' | 'both' | 'off'
@@ -890,31 +958,73 @@
       return out.length ? out : undefined;
     }
 
+    function normalizePatch(p, fb, idx) {
+      const fallback = fb || { id: idx + 1, label: `Patch ${idx + 1}`, program: "A:11", key: null, bpm: null, accent: "neutral" };
+      const src = p && typeof p === "object" ? p : fallback;
+      let code = fallback.program;
+      try { code = parseNordAddress(src.program).code; } catch (_) {}
+      const bpmVal = sanitizeBpm(src.bpm);
+      const keyVal = src.key ? String(src.key).trim() : null;
+      const item = {
+        id: src.id != null ? src.id : fallback.id,
+        set: src.set || fallback.set || null,
+        label: String(src.label || fallback.label).trim(),
+        program: code,
+        key: keyVal || null,
+        bpm: bpmVal,
+        accent: ["red", "amber", "teal", "blue", "neutral"].includes(src.accent) ? src.accent : fallback.accent
+      };
+      const after = sanitizeMidiAfter(src.midiAfter !== undefined ? src.midiAfter : fallback.midiAfter);
+      if (after) item.midiAfter = after;
+      return item;
+    }
+
     function normalizeList(arr, fallbacks) {
-      return fallbacks.map((fb, i) => {
-        const p = (Array.isArray(arr) && arr[i]) ? arr[i] : fb;
-        let code = fb.program;
-        try { code = parseNordAddress(p.program).code; } catch (_) {}
-        const bpmVal = sanitizeBpm(p.bpm);
-        const keyVal = p.key ? String(p.key).trim() : null;
-        const item = {
-          id: fb.id,
-          set: fb.set || null,
-          label: String(p.label || fb.label).trim(),
-          program: code,
-          key: keyVal || null,
-          bpm: bpmVal,
-          accent: ["red", "amber", "teal", "blue", "neutral"].includes(p.accent) ? p.accent : fb.accent
-        };
-        const after = sanitizeMidiAfter(p.midiAfter !== undefined ? p.midiAfter : fb.midiAfter);
-        if (after) item.midiAfter = after;
-        return item;
+      return fallbacks.map((fb, i) => normalizePatch(Array.isArray(arr) ? arr[i] : null, fb, i));
+    }
+
+    function normalizePatches(arr, fallbacks) {
+      if (!Array.isArray(arr) || arr.length === 0) {
+        return Array.isArray(fallbacks) ? structuredClone(fallbacks) : [];
+      }
+      return arr.map((p, i) => normalizePatch(p, Array.isArray(fallbacks) ? fallbacks[i] : null, i));
+    }
+
+    function normalizeSetlists(rawSetlists, fallbackSetlists) {
+      if (!Array.isArray(rawSetlists) || rawSetlists.length === 0) {
+        return structuredClone(fallbackSetlists || DEFAULT_SETLISTS);
+      }
+      const out = [];
+      const seenIds = new Set();
+      rawSetlists.forEach((sl, idx) => {
+        if (!sl || typeof sl !== "object") return;
+        let id = String(sl.id || `setlist-${idx + 1}`).trim();
+        if (!id || seenIds.has(id)) id = `setlist-${idx + 1}`;
+        seenIds.add(id);
+        const fb = (fallbackSetlists || DEFAULT_SETLISTS).find((f) => f.id === id);
+        const name = String(sl.name || (fb && fb.name) || `Setlist ${idx + 1}`).trim();
+        const patches = normalizePatches(sl.patches, fb ? fb.patches : []);
+        if (patches.length > 0) {
+          out.push({ id, name, patches });
+        }
       });
+      return out.length ? out : structuredClone(fallbackSetlists || DEFAULT_SETLISTS);
+    }
+
+    function getActiveSetlist() {
+      const found = state.setlists.find((s) => s.id === state.activeSetlistId);
+      if (found) return found;
+      state.activeSetlistId = state.setlists[0].id;
+      return state.setlists[0];
+    }
+
+    function getActivePatches() {
+      return getActiveSetlist().patches;
     }
 
     function getItem(ref) {
       if (!ref) return null;
-      return ref.group === "starters" ? state.starters[ref.index] : state.patches[ref.index];
+      return ref.group === "starters" ? state.starters[ref.index] : getActivePatches()[ref.index];
     }
 
     function sameRef(a, b) {
@@ -929,8 +1039,18 @@
         if (Array.isArray(parsed.starters) && parsed.starters.length > 0) {
           state.starters = normalizeList(parsed.starters, DEFAULT_STARTERS);
         }
-        if (Array.isArray(parsed.patches) && parsed.patches.length > 0) {
-          state.patches = normalizeList(parsed.patches, DEFAULT_PATCHES);
+        if (Array.isArray(parsed.setlists) && parsed.setlists.length > 0) {
+          state.setlists = normalizeSetlists(parsed.setlists, DEFAULT_SETLISTS);
+        } else if (Array.isArray(parsed.patches) && parsed.patches.length > 0) {
+          // Migrate legacy single-setlist storage while preserving user's saved edits
+          const migrated = structuredClone(DEFAULT_SETLISTS);
+          migrated[0].patches = normalizePatches(parsed.patches, DEFAULT_PATCHES);
+          state.setlists = migrated;
+        }
+        if (parsed.activeSetlistId && state.setlists.some((s) => s.id === parsed.activeSetlistId)) {
+          state.activeSetlistId = parsed.activeSetlistId;
+        } else {
+          state.activeSetlistId = state.setlists[0].id;
         }
         if (parsed.midiChannel) state.midiChannel = Number(parsed.midiChannel);
         if (parsed.osMode === "v1" || parsed.osMode === "v2") state.osMode = parsed.osMode;
@@ -947,14 +1067,14 @@
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify({
           device: "Nord Electro 6D",
-          setlist: "NFS Summer of Love",
+          activeSetlistId: state.activeSetlistId,
           midiChannel: state.midiChannel,
           osMode: state.osMode,
           tempoSyncMode: state.tempoSyncMode,
           showStarters: state.showStarters,
           wakeLockEnabled: state.wakeLockEnabled,
           starters: state.starters,
-          patches: state.patches
+          setlists: state.setlists
         }));
       } catch (_) {}
     }
@@ -967,13 +1087,24 @@
         if (Array.isArray(data.starters) && data.starters.length > 0) {
           remoteDefaults.starters = normalizeList(data.starters, DEFAULT_STARTERS);
         }
-        const arr = Array.isArray(data) ? data : data.patches;
-        if (Array.isArray(arr) && arr.length > 0) {
-          remoteDefaults.patches = normalizeList(arr, DEFAULT_PATCHES);
+        if (Array.isArray(data.setlists) && data.setlists.length > 0) {
+          remoteDefaults.setlists = normalizeSetlists(data.setlists, DEFAULT_SETLISTS);
+          if (data.defaultSetlist && remoteDefaults.setlists.some((s) => s.id === data.defaultSetlist)) {
+            remoteDefaults.defaultSetlist = data.defaultSetlist;
+          } else {
+            remoteDefaults.defaultSetlist = remoteDefaults.setlists[0].id;
+          }
+        } else {
+          const arr = Array.isArray(data) ? data : data.patches;
+          if (Array.isArray(arr) && arr.length > 0) {
+            remoteDefaults.setlists = structuredClone(DEFAULT_SETLISTS);
+            remoteDefaults.setlists[0].patches = normalizePatches(arr, DEFAULT_PATCHES);
+          }
         }
         if (applyIfNoSaved) {
           state.starters = structuredClone(remoteDefaults.starters);
-          state.patches = structuredClone(remoteDefaults.patches);
+          state.setlists = structuredClone(remoteDefaults.setlists);
+          state.activeSetlistId = remoteDefaults.defaultSetlist;
           if (data.midiChannel) state.midiChannel = Number(data.midiChannel);
           if (data.osMode === "v1" || data.osMode === "v2") state.osMode = data.osMode;
           renderAll();
@@ -1340,9 +1471,39 @@
       return btn;
     }
 
+    function renderSetlistSelect() {
+      const sel = document.getElementById("setlistSelect");
+      if (!sel) return;
+      const active = getActiveSetlist();
+      sel.innerHTML = "";
+      state.setlists.forEach((sl) => {
+        sel.add(new Option(sl.name, sl.id));
+      });
+      sel.value = active.id;
+    }
+
+    function selectSetlist(setlistId) {
+      if (!state.setlists.some((s) => s.id === setlistId)) return;
+      if (state.activeSetlistId === setlistId) return;
+      state.activeSetlistId = setlistId;
+      state.activeRef = null;
+      state.undoStack = [];
+      state.beatVisualMuted = false;
+      stopVisualBeat(true);
+      stopMidiClock();
+      const active = getActiveSetlist();
+      document.getElementById("oledCode").textContent = "--:--";
+      document.getElementById("oledLabel").textContent = `${active.name} · Select a Patch`;
+      document.getElementById("oledKey").textContent = "";
+      saveState();
+      renderAll();
+    }
+
     function renderAll() {
       const appEl = document.querySelector(".app");
       if (appEl) appEl.classList.toggle("starters-hidden", !state.showStarters);
+
+      renderSetlistSelect();
 
       const startersRow = document.getElementById("startersRow");
       startersRow.classList.toggle("hidden", !state.showStarters);
@@ -1353,11 +1514,19 @@
         });
       }
 
+      const activeSetlist = getActiveSetlist();
+      const patches = activeSetlist.patches;
       const grid = document.getElementById("padGrid");
+      grid.classList.toggle("grid-compact", patches.length <= 8);
+      grid.classList.toggle("grid-medium", patches.length > 8 && patches.length <= 12);
       grid.innerHTML = "";
-      state.patches.forEach((p, idx) => {
+      patches.forEach((p, idx) => {
         grid.appendChild(createPadElement(p, { group: "patches", index: idx }));
       });
+
+      if (!state.activeRef) {
+        document.getElementById("oledLabel").textContent = `${activeSetlist.name} · Select a Patch`;
+      }
 
       renderUndo();
     }
@@ -1370,6 +1539,11 @@
         sub.textContent = "No previous patch";
       } else {
         const prev = getItem(state.undoStack[state.undoStack.length - 1]);
+        if (!prev) {
+          btn.disabled = true;
+          sub.textContent = "No previous patch";
+          return;
+        }
         btn.disabled = false;
         const depth = state.undoStack.length > 1 ? ` (${state.undoStack.length})` : "";
         sub.textContent = `${prev.program} · ${prev.label}${depth}`;
@@ -1401,7 +1575,7 @@
       const p = getItem(ref);
       const addr = parseNordAddress(p.program);
       document.getElementById("editModalTitle").textContent =
-        ref.group === "starters" ? `Edit Starter ${ref.index + 1}` : `Edit Song ${String(ref.index + 1).padStart(2, "0")}`;
+        ref.group === "starters" ? `Edit Starter ${ref.index + 1}` : `Edit Patch ${String(ref.index + 1).padStart(2, "0")}`;
       document.getElementById("editLabel").value = p.label;
       document.getElementById("editBank").value = addr.bank;
       document.getElementById("editPage").value = String(addr.page);
@@ -1430,13 +1604,13 @@
       document.getElementById("setShowStarters").checked = state.showStarters;
       document.getElementById("setJson").value = JSON.stringify({
         device: "Nord Electro 6D",
-        setlist: "NFS Summer of Love",
+        activeSetlistId: state.activeSetlistId,
         midiChannel: state.midiChannel,
         osMode: state.osMode,
         tempoSyncMode: state.tempoSyncMode,
         showStarters: state.showStarters,
         starters: state.starters,
-        patches: state.patches
+        setlists: state.setlists
       }, null, 2);
       document.getElementById("settingsModal").classList.add("open");
     }
@@ -1449,6 +1623,10 @@
 
     ["editBank", "editPage", "editSlot"].forEach((id) => {
       document.getElementById(id).addEventListener("change", updateEditPreview);
+    });
+
+    document.getElementById("setlistSelect").addEventListener("change", (e) => {
+      selectSetlist(e.target.value);
     });
 
     document.getElementById("beatBtn").addEventListener("click", () => {
@@ -1525,14 +1703,15 @@
       stopVisualBeat(true);
       stopMidiClock();
       state.starters = structuredClone(remoteDefaults.starters);
-      state.patches = structuredClone(remoteDefaults.patches);
+      state.setlists = structuredClone(remoteDefaults.setlists);
+      state.activeSetlistId = remoteDefaults.defaultSetlist;
       state.showStarters = false;
       state.undoStack = [];
       state.activeRef = null;
       state.beatVisualMuted = false;
       localStorage.removeItem(STORAGE_KEY);
       document.getElementById("oledCode").textContent = "--:--";
-      document.getElementById("oledLabel").textContent = "Summer of Love · Select a Patch";
+      document.getElementById("oledLabel").textContent = `${getActiveSetlist().name} · Select a Patch`;
       document.getElementById("oledKey").textContent = "";
       renderAll();
       document.getElementById("settingsModal").classList.remove("open");
@@ -1553,9 +1732,18 @@
         if (Array.isArray(parsed.starters) && parsed.starters.length > 0) {
           state.starters = normalizeList(parsed.starters, DEFAULT_STARTERS);
         }
-        const arr = Array.isArray(parsed) ? parsed : parsed.patches;
-        if (Array.isArray(arr) && arr.length > 0) {
-          state.patches = normalizeList(arr, DEFAULT_PATCHES);
+        if (Array.isArray(parsed.setlists) && parsed.setlists.length > 0) {
+          state.setlists = normalizeSetlists(parsed.setlists, DEFAULT_SETLISTS);
+          if (parsed.activeSetlistId && state.setlists.some((s) => s.id === parsed.activeSetlistId)) {
+            state.activeSetlistId = parsed.activeSetlistId;
+          } else if (!state.setlists.some((s) => s.id === state.activeSetlistId)) {
+            state.activeSetlistId = state.setlists[0].id;
+          }
+        } else {
+          const arr = Array.isArray(parsed) ? parsed : parsed.patches;
+          if (Array.isArray(arr) && arr.length > 0) {
+            getActiveSetlist().patches = normalizePatches(arr, getActivePatches());
+          }
         }
       } catch (e) {
         alert("Invalid JSON: " + e.message);

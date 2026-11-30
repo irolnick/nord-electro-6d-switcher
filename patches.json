@@ -1,6 +1,6 @@
 {
   "device": "Nord Electro 6D",
-  "setlist": "NFS Summer of Love",
+  "defaultSetlist": "summer-of-love",
   "midiChannel": 1,
   "osMode": "v2",
   "starters": [
@@ -9,24 +9,44 @@
     { "id": "S3", "label": "Default Rhodes", "program": "Z:21", "key": null, "bpm": null, "accent": "teal" },
     { "id": "S4", "label": "Anderton Organ", "program": "Z:34", "key": null, "bpm": null, "accent": "amber" }
   ],
-  "patches": [
-    { "id": 1,  "set": 1, "label": "Uncle John's Band",                "key": "C",   "bpm": 132, "program": "Z:11", "accent": "neutral" },
-    { "id": 2,  "set": 1, "label": "Happy Together",                   "key": "Em",  "bpm": 120, "program": "Z:31", "accent": "blue" },
-    { "id": 3,  "set": 1, "label": "All You Need is Love",             "key": "G",   "bpm": 104, "program": "Z:33", "accent": "blue" },
-    { "id": 4,  "set": 1, "label": "Piece Of My Heart",                "key": "Eb",  "bpm": 161, "program": "Z:21", "accent": "blue" },
-    { "id": 5,  "set": 1, "label": "A Whiter Shade Of Pale",           "key": "C",   "bpm": 75,  "program": "S:21", "accent": "blue" },
-    { "id": 6,  "set": 1, "label": "59th Street Bridge Song",          "key": "C",   "bpm": 76,  "program": "Z:11", "accent": "blue" },
-    { "id": 7,  "set": 1, "label": "Little Wing",                      "key": "C#m", "bpm": 71,  "program": "Z:11", "accent": "blue" },
-    { "id": 8,  "set": 1, "label": "Monkees Theme",                    "key": "C",   "bpm": 83,  "program": "Z:11", "accent": "blue" },
-    { "id": 9,  "set": 1, "label": "Pleasant Valley Sunday",           "key": "A",   "bpm": 180, "program": "Z:31", "accent": "blue" },
-    { "id": 10, "set": 1, "label": "I Heard It Through The Grapevine", "key": "Eb",  "bpm": 117, "program": "Z:24", "accent": "blue" },
-    { "id": 11, "set": 2, "label": "I'm A Believer",                   "key": "G",   "bpm": 79,  "program": "Z:31", "accent": "teal", "midiAfter": [{ "type": "cc", "cc": 14, "value": 25, "badge": "Vox" }] },
-    { "id": 12, "set": 2, "label": "Somebody To Love",                 "key": "F#m", "bpm": 132, "program": "Z:22", "accent": "teal" },
-    { "id": 13, "set": 2, "label": "For What Its Worth",               "key": "D",   "bpm": 99,  "program": "P:44", "accent": "teal" },
-    { "id": 14, "set": 2, "label": "Paint It Black",                   "key": "Em",  "bpm": 159, "program": "Z:31", "accent": "teal", "midiAfter": [{ "type": "cc", "cc": 14, "value": 25, "badge": "Vox" }] },
-    { "id": 15, "set": 2, "label": "She's A Rainbow",                  "key": "B",   "bpm": 109, "program": "Z:11", "accent": "teal" },
-    { "id": 16, "set": 2, "label": "Get Together",                     "key": "A",   "bpm": 103, "program": "P:44", "accent": "teal" },
-    { "id": 17, "set": 2, "label": "California Dreamin'",              "key": "Em",  "bpm": 112, "program": "X:14", "accent": "teal" },
-    { "id": 18, "set": 2, "label": "Dancing In The Street",            "key": "Eb",  "bpm": 126, "program": "X:32", "accent": "teal" }
+  "setlists": [
+    {
+      "id": "summer-of-love",
+      "name": "Summer of Love",
+      "patches": [
+        { "id": 1,  "set": 1, "label": "Uncle John's Band",                "key": "C",   "bpm": 132, "program": "Z:11", "accent": "neutral" },
+        { "id": 2,  "set": 1, "label": "Happy Together",                   "key": "Em",  "bpm": 120, "program": "Z:31", "accent": "blue" },
+        { "id": 3,  "set": 1, "label": "All You Need is Love",             "key": "G",   "bpm": 104, "program": "Z:33", "accent": "blue" },
+        { "id": 4,  "set": 1, "label": "Piece Of My Heart",                "key": "Eb",  "bpm": 161, "program": "Z:21", "accent": "blue" },
+        { "id": 5,  "set": 1, "label": "A Whiter Shade Of Pale",           "key": "C",   "bpm": 75,  "program": "S:21", "accent": "blue" },
+        { "id": 6,  "set": 1, "label": "59th Street Bridge Song",          "key": "C",   "bpm": 76,  "program": "Z:11", "accent": "blue" },
+        { "id": 7,  "set": 1, "label": "Little Wing",                      "key": "C#m", "bpm": 71,  "program": "Z:11", "accent": "blue" },
+        { "id": 8,  "set": 1, "label": "Monkees Theme",                    "key": "C",   "bpm": 83,  "program": "Z:11", "accent": "blue" },
+        { "id": 9,  "set": 1, "label": "Pleasant Valley Sunday",           "key": "A",   "bpm": 180, "program": "Z:31", "accent": "blue" },
+        { "id": 10, "set": 1, "label": "I Heard It Through The Grapevine", "key": "Eb",  "bpm": 117, "program": "Z:24", "accent": "blue" },
+        { "id": 11, "set": 2, "label": "I'm A Believer",                   "key": "G",   "bpm": 79,  "program": "Z:31", "accent": "teal", "midiAfter": [{ "type": "cc", "cc": 14, "value": 25, "badge": "Vox" }] },
+        { "id": 12, "set": 2, "label": "Somebody To Love",                 "key": "F#m", "bpm": 132, "program": "Z:22", "accent": "teal" },
+        { "id": 13, "set": 2, "label": "For What Its Worth",               "key": "D",   "bpm": 99,  "program": "P:44", "accent": "teal" },
+        { "id": 14, "set": 2, "label": "Paint It Black",                   "key": "Em",  "bpm": 159, "program": "Z:31", "accent": "teal", "midiAfter": [{ "type": "cc", "cc": 14, "value": 25, "badge": "Vox" }] },
+        { "id": 15, "set": 2, "label": "She's A Rainbow",                  "key": "B",   "bpm": 109, "program": "Z:11", "accent": "teal" },
+        { "id": 16, "set": 2, "label": "Get Together",                     "key": "A",   "bpm": 103, "program": "P:44", "accent": "teal" },
+        { "id": 17, "set": 2, "label": "California Dreamin'",              "key": "Em",  "bpm": 112, "program": "X:14", "accent": "teal" },
+        { "id": 18, "set": 2, "label": "Dancing In The Street",            "key": "Eb",  "bpm": 126, "program": "X:32", "accent": "teal" }
+      ]
+    },
+    {
+      "id": "essentials",
+      "name": "Essentials (8)",
+      "patches": [
+        { "id": 1, "label": "Piano",       "program": "Z:11", "key": null, "bpm": null, "accent": "red" },
+        { "id": 2, "label": "Rhodes",      "program": "Z:21", "key": null, "bpm": null, "accent": "teal" },
+        { "id": 3, "label": "Dist. EP",    "program": "Z:22", "key": null, "bpm": null, "accent": "teal" },
+        { "id": 4, "label": "Wurli",       "program": "Z:24", "key": null, "bpm": null, "accent": "teal" },
+        { "id": 5, "label": "Organ",       "program": "Z:31", "key": null, "bpm": null, "accent": "amber" },
+        { "id": 6, "label": "Dist Organ",  "program": "Z:32", "key": null, "bpm": null, "accent": "amber" },
+        { "id": 7, "label": "Split Organ", "program": "Z:33", "key": null, "bpm": null, "accent": "amber" },
+        { "id": 8, "label": "Anderton",    "program": "Z:34", "key": null, "bpm": null, "accent": "amber" }
+      ]
+    }
   ]
 }
