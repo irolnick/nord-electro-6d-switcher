@@ -307,6 +307,11 @@
       padding: 4px 12px 5px;
     }
 
+    .grid.grid-15 {
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(5, 1fr);
+    }
+
     .grid.grid-medium {
       grid-template-columns: repeat(3, 1fr);
       grid-template-rows: repeat(4, 1fr);
@@ -338,6 +343,10 @@
     @media (orientation: landscape) and (min-width: 560px) {
       .grid {
         grid-template-columns: repeat(6, 1fr);
+        grid-template-rows: repeat(3, 1fr);
+      }
+      .grid.grid-15 {
+        grid-template-columns: repeat(5, 1fr);
         grid-template-rows: repeat(3, 1fr);
       }
       .grid.grid-medium {
@@ -848,9 +857,27 @@
       { id: 8, label: "Anderton",    program: "Z:34", key: null, bpm: null, accent: "amber" }
     ];
 
+    const DEFAULT_DANCE_MAIN = [
+      { id: 1,  set: 1, label: "Dance with a Stranger", key: "Dm",  bpm: 102, program: "Q:11", accent: "blue" },
+      { id: 2,  set: 1, label: "We Are Family",         key: "A",   bpm: 119, program: "Z:11", accent: "blue" },
+      { id: 3,  set: 1, label: "Vivir Mi Vida",         key: "Cm",  bpm: 105, program: "Z:11", accent: "blue" },
+      { id: 4,  set: 1, label: "I Love The Nightlife",  key: "C",   bpm: 125, program: "Z:21", accent: "blue" },
+      { id: 5,  set: 1, label: "Try Everything",        key: "C#",  bpm: 115, program: "Q:21", accent: "blue" },
+      { id: 6,  set: 1, label: "1999",                  key: "F",   bpm: 119, program: "Q:22", accent: "blue" },
+      { id: 7,  set: 1, label: "Stayin Alive",          key: "Ebm", bpm: 104, program: "Q:23", accent: "blue" },
+      { id: 8,  set: 2, label: "I Will Survive",        key: "Am",  bpm: 117, program: "Z:11", accent: "teal" },
+      { id: 9,  set: 2, label: "Born This Way",         key: "B",   bpm: 124, program: "Q:31", accent: "teal" },
+      { id: 10, set: 2, label: "Hey Brother",           key: "Em",  bpm: 125, program: "Z:33", accent: "teal" },
+      { id: 11, set: 2, label: "Shut Up And Dance",     key: "C#",  bpm: 122, program: null,   accent: "teal" },
+      { id: 12, set: 2, label: "Walking On Sunshine",   key: "Bb",  bpm: 110, program: "Q:22", accent: "teal" },
+      { id: 13, set: 2, label: "Vogue",                 key: "Ab",  bpm: 116, program: "Q:41", accent: "teal" },
+      { id: 14, set: 2, label: "Higher Love",           key: "Ab",  bpm: 105, program: "Z:11", accent: "teal" }
+    ];
+
     const DEFAULT_SETLISTS = [
-      { id: "summer-of-love", name: "Summer of Love", patches: DEFAULT_PATCHES },
-      { id: "essentials",     name: "Essentials (8)", patches: DEFAULT_ESSENTIALS }
+      { id: "summer-of-love",     name: "Summer of Love",     patches: DEFAULT_PATCHES },
+      { id: "essentials",         name: "Essentials (8)",     patches: DEFAULT_ESSENTIALS },
+      { id: "nfs-ffc-dance-main", name: "NFS/FFC Dance Main", patches: DEFAULT_DANCE_MAIN }
     ];
 
     function parseNordAddress(raw) {
@@ -959,10 +986,13 @@
     }
 
     function normalizePatch(p, fb, idx) {
-      const fallback = fb || { id: idx + 1, label: `Patch ${idx + 1}`, program: "A:11", key: null, bpm: null, accent: "neutral" };
+      const fallback = fb || { id: idx + 1, label: `Patch ${idx + 1}`, program: null, key: null, bpm: null, accent: "neutral" };
       const src = p && typeof p === "object" ? p : fallback;
-      let code = fallback.program;
-      try { code = parseNordAddress(src.program).code; } catch (_) {}
+      let code = null;
+      const rawProg = src.program !== undefined ? src.program : fallback.program;
+      if (rawProg != null && String(rawProg).trim() !== "" && String(rawProg).trim() !== "—") {
+        try { code = parseNordAddress(rawProg).code; } catch (_) { code = fallback.program || null; }
+      }
       const bpmVal = sanitizeBpm(src.bpm);
       const keyVal = src.key ? String(src.key).trim() : null;
       const item = {
@@ -1011,6 +1041,17 @@
       return out.length ? out : structuredClone(fallbackSetlists || DEFAULT_SETLISTS);
     }
 
+    function mergeMissingSetlists(targetSetlists, sourceSetlists) {
+      let added = false;
+      for (const src of sourceSetlists) {
+        if (!targetSetlists.some((s) => s.id === src.id)) {
+          targetSetlists.push(structuredClone(src));
+          added = true;
+        }
+      }
+      return added;
+    }
+
     function getActiveSetlist() {
       const found = state.setlists.find((s) => s.id === state.activeSetlistId);
       if (found) return found;
@@ -1041,6 +1082,7 @@
         }
         if (Array.isArray(parsed.setlists) && parsed.setlists.length > 0) {
           state.setlists = normalizeSetlists(parsed.setlists, DEFAULT_SETLISTS);
+          mergeMissingSetlists(state.setlists, DEFAULT_SETLISTS);
         } else if (Array.isArray(parsed.patches) && parsed.patches.length > 0) {
           // Migrate legacy single-setlist storage while preserving user's saved edits
           const migrated = structuredClone(DEFAULT_SETLISTS);
@@ -1107,6 +1149,8 @@
           state.activeSetlistId = remoteDefaults.defaultSetlist;
           if (data.midiChannel) state.midiChannel = Number(data.midiChannel);
           if (data.osMode === "v1" || data.osMode === "v2") state.osMode = data.osMode;
+          renderAll();
+        } else if (mergeMissingSetlists(state.setlists, remoteDefaults.setlists)) {
           renderAll();
         }
       } catch (_) {}
@@ -1374,7 +1418,7 @@
       }
       state.activeRef = ref;
 
-      const midi = encodeNordMidi(item.program, state.midiChannel, state.osMode);
+      const midi = item.program ? encodeNordMidi(item.program, state.midiChannel, state.osMode) : null;
       if (navigator.vibrate) navigator.vibrate(12);
 
       const postSteps = Array.isArray(item.midiAfter) ? [...item.midiAfter] : [];
@@ -1387,14 +1431,16 @@
       const out = getSelectedOutput();
       if (out) {
         try {
-          for (const bytes of midi.msgs) out.send(bytes);
+          if (midi) {
+            for (const bytes of midi.msgs) out.send(bytes);
+          }
           if (postSteps.length > 0) {
             const chSnapshot = state.midiChannel;
             // Small delay lets Nord Electro 6D finish loading the program before applying CC/Delay Rate overrides
             state.pendingAfterTimer = setTimeout(() => {
               state.pendingAfterTimer = null;
               try { sendMidiAfterSteps(out, postSteps, chSnapshot); } catch (_) {}
-            }, 65);
+            }, midi ? 65 : 0);
           }
         } catch (_) {}
       }
@@ -1402,7 +1448,7 @@
       if (wantsClock && out) startMidiClock(item.bpm);
       else stopMidiClock();
 
-      document.getElementById("oledCode").textContent = item.program;
+      document.getElementById("oledCode").textContent = item.program || "—";
       document.getElementById("oledLabel").textContent = item.label;
       document.getElementById("oledKey").textContent = item.key || "";
 
@@ -1439,7 +1485,7 @@
           <span class="pad-label"></span>
         </span>
       `;
-      btn.querySelector(".pad-code").textContent = p.program;
+      btn.querySelector(".pad-code").textContent = p.program || "—";
       if (modBadgeText) {
         btn.querySelector(".pad-mod").textContent = "+" + modBadgeText;
       }
@@ -1519,6 +1565,7 @@
       const grid = document.getElementById("padGrid");
       grid.classList.toggle("grid-compact", patches.length <= 8);
       grid.classList.toggle("grid-medium", patches.length > 8 && patches.length <= 12);
+      grid.classList.toggle("grid-15", patches.length > 12 && patches.length <= 15);
       grid.innerHTML = "";
       patches.forEach((p, idx) => {
         grid.appendChild(createPadElement(p, { group: "patches", index: idx }));
@@ -1546,7 +1593,7 @@
         }
         btn.disabled = false;
         const depth = state.undoStack.length > 1 ? ` (${state.undoStack.length})` : "";
-        sub.textContent = `${prev.program} · ${prev.label}${depth}`;
+        sub.textContent = `${prev.program || "—"} · ${prev.label}${depth}`;
       }
     }
 
@@ -1573,7 +1620,7 @@
     function openEditModal(ref) {
       state.editingRef = ref;
       const p = getItem(ref);
-      const addr = parseNordAddress(p.program);
+      const addr = parseNordAddress(p.program || "A:11");
       document.getElementById("editModalTitle").textContent =
         ref.group === "starters" ? `Edit Starter ${ref.index + 1}` : `Edit Patch ${String(ref.index + 1).padStart(2, "0")}`;
       document.getElementById("editLabel").value = p.label;

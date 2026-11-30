@@ -47,6 +47,26 @@
         { "id": 7, "label": "Split Organ", "program": "Z:33", "key": null, "bpm": null, "accent": "amber" },
         { "id": 8, "label": "Anderton",    "program": "Z:34", "key": null, "bpm": null, "accent": "amber" }
       ]
+    },
+    {
+      "id": "nfs-ffc-dance-main",
+      "name": "NFS/FFC Dance Main",
+      "patches": [
+        { "id": 1,  "set": 1, "label": "Dance with a Stranger", "key": "Dm",  "bpm": 102, "program": "Q:11", "accent": "blue" },
+        { "id": 2,  "set": 1, "label": "We Are Family",         "key": "A",   "bpm": 119, "program": "Z:11", "accent": "blue" },
+        { "id": 3,  "set": 1, "label": "Vivir Mi Vida",         "key": "Cm",  "bpm": 105, "program": "Z:11", "accent": "blue" },
+        { "id": 4,  "set": 1, "label": "I Love The Nightlife",  "key": "C",   "bpm": 125, "program": "Z:21", "accent": "blue" },
+        { "id": 5,  "set": 1, "label": "Try Everything",        "key": "C#",  "bpm": 115, "program": "Q:21", "accent": "blue" },
+        { "id": 6,  "set": 1, "label": "1999",                  "key": "F",   "bpm": 119, "program": "Q:22", "accent": "blue" },
+        { "id": 7,  "set": 1, "label": "Stayin Alive",          "key": "Ebm", "bpm": 104, "program": "Q:23", "accent": "blue" },
+        { "id": 8,  "set": 2, "label": "I Will Survive",        "key": "Am",  "bpm": 117, "program": "Z:11", "accent": "teal" },
+        { "id": 9,  "set": 2, "label": "Born This Way",         "key": "B",   "bpm": 124, "program": "Q:31", "accent": "teal" },
+        { "id": 10, "set": 2, "label": "Hey Brother",           "key": "Em",  "bpm": 125, "program": "Z:33", "accent": "teal" },
+        { "id": 11, "set": 2, "label": "Shut Up And Dance",     "key": "C#",  "bpm": 122, "program": null,   "accent": "teal" },
+        { "id": 12, "set": 2, "label": "Walking On Sunshine",   "key": "Bb",  "bpm": 110, "program": "Q:22", "accent": "teal" },
+        { "id": 13, "set": 2, "label": "Vogue",                 "key": "Ab",  "bpm": 116, "program": "Q:41", "accent": "teal" },
+        { "id": 14, "set": 2, "label": "Higher Love",           "key": "Ab",  "bpm": 105, "program": "Z:11", "accent": "teal" }
+      ]
     }
   ]
 }
