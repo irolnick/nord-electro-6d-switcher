@@ -756,7 +756,10 @@
   <!-- Settings Modal -->
   <div id="settingsModal" class="modal-backdrop">
     <div class="modal">
-      <h2>MIDI &amp; Stage Settings</h2>
+      <h2 style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+        <span>MIDI &amp; Stage Settings</span>
+        <span style="font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11px;font-weight:700;color:var(--muted);padding:2px 7px;border-radius:10px;border:1px solid var(--pad-border);background:var(--oled-bg);">v13</span>
+      </h2>
       <div class="field">
         <label for="setDevice">USB MIDI Output Device</label>
         <select id="setDevice"></select>
