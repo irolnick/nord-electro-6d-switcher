@@ -13,13 +13,17 @@
   - High-contrast flashing beat dot pill in the OLED header bar + subtle active-pad LED pulse driven by a drift-free `performance.now()` / `requestAnimationFrame` clock.
   - Tap the BPM pill in the OLED bar to pause/resume the visual beat indicator mid-song (automatically resumes when switching to a new song).
   - Nord Tempo Sync over USB MIDI with configurable mode in `⚙` Settings: **Delay Rate CC#94** (default for Nord Electro 6D, mapped logarithmically across 40–1500 ms and sent after Program Change), **MIDI Realtime Clock (`0xF8` @ 24 PPQN)**, **Both**, or **Off (Visual Only)**.
+- [x] **Multi-Setlist Selector & Dynamic Grid Layouts**
+  - Top-bar setlist switcher (`Summer of Love`, `Essentials (8)`, `NFS/FFC Dance Main`) that remembers the last used setlist on launch and auto-scales the grid (2×4 for ≤8, 3×4 for ≤12, 3×5 for ≤15, 3×6 for 18).
+- [x] **Stage Vertical-Space Optimizations**
+  - Optional 4 default starter pads hidden by default (toggleable in `⚙` Settings), single-line OLED bar, and larger song pad typography.
 
 ---
 
 ## Logged Feature Requests (Backlog)
 
 ### 2. Long-Press Tile Actions: Edit & Delete (with Dynamic Add/Reorder)
-**Priority:** Next up (v1.1)
+**Priority:** Next up (v1.2)
 
 **Goal:**
 Long-pressing any patch tile opens a quick action menu / editor allowing the player to:
@@ -28,8 +32,21 @@ Long-pressing any patch tile opens a quick action menu / editor allowing the pla
 
 ---
 
-### 3. Automatic Setlist / Songbook Parser from `chords.wiki` URL
-**Priority:** Secondary / Experimental (v1.2+)
+### 3. First-Class Post-Patch MIDI Overrides (`midiAfter`) UI + MIDI Learn + Reusable Macros
+**Priority:** Next up (v1.2)
+
+**Goal:**
+Promote the existing JSON-only `midiAfter` engine (`cc` and `bankPc` overrides sent 65 ms after Program Change, e.g., `+Vox` via `CC#14 = 25`) to a first-class in-app workflow:
+1. **Pad Editor Overrides UI:** Add an `+ Add Override` list inside the long-press Pad Editor supporting:
+   - **Named Nord Electro 6D presets** (e.g., *Organ Model: B3 / Vox / Farf / Pipe*, *Rotary Speed: Slow / Fast / Stop*, *Delay On/Off*, *Reverb*, *Drive*) so players don't need to memorize CC numbers.
+   - **Raw `CC#` + `Value` + `Badge`** (or `bankPc`) for any custom parameter from the Nord MIDI CC table.
+2. **MIDI Learn from Nord Hardware:** Reuse the existing incoming MIDI listener (`handleIncomingMidi`) so tapping **Learn** in the Pad Editor and pressing a button or turning a knob on the Nord Electro 6D automatically captures the exact `CC#` + `value` onto that pad.
+3. **Reusable Named Macros:** Save common overrides (e.g., `Vox`, `Fast Rotor`, `Slap Delay`) once in a library and attach them to any song pad across setlists.
+
+---
+
+### 4. Automatic Setlist / Songbook Parser from `chords.wiki` URL
+**Priority:** Secondary / Experimental (v1.3+)
 
 **Goal:**
 Given a `chords.wiki` book or setlist URL, automatically fetch and parse out the full 18-patch (or N-patch) mapping:
