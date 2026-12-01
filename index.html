@@ -1342,9 +1342,11 @@
 
     function bindMidiInputs() {
       if (!state.midiAccess) return;
-      for (const input of state.midiAccess.inputs.values()) {
-        input.onmidimessage = handleIncomingMidi;
-      }
+      try {
+        for (const input of state.midiAccess.inputs.values()) {
+          input.onmidimessage = handleIncomingMidi;
+        }
+      } catch (_) {}
     }
 
     async function connectWebMidi() {
@@ -1352,19 +1354,36 @@
         updateMidiChip(false, "Web MIDI N/A");
         return false;
       }
-      try {
-        state.midiAccess = await navigator.requestMIDIAccess({ sysex: false });
-        state.midiAccess.onstatechange = () => {
-          bindMidiInputs();
-          syncMidiStatus();
-        };
-        bindMidiInputs();
-        syncMidiStatus();
-        return true;
-      } catch (err) {
-        updateMidiChip(false, "Tap to Allow MIDI");
+      let access = null;
+      let lastErr = null;
+      for (const opts of [{ sysex: false }, { sysex: true }]) {
+        try {
+          access = await navigator.requestMIDIAccess(opts);
+          break;
+        } catch (err) {
+          lastErr = err;
+        }
+      }
+      if (!access) {
+        state.midiAccess = null;
+        const errName = (lastErr && lastErr.name) ? lastErr.name : "Blocked";
+        const errMsg = (lastErr && lastErr.message) ? lastErr.message : String(lastErr || "Unknown error");
+        updateMidiChip(false, errName === "SecurityError" || errName === "NotAllowedError" ? "Tap to Allow MIDI" : `MIDI: ${errName}`);
+        const mon = document.getElementById("midiInMonitor");
+        if (mon) {
+          mon.textContent = `MIDI Error (${errName}): ${errMsg}`;
+          mon.style.color = "var(--amber)";
+        }
         return false;
       }
+      state.midiAccess = access;
+      state.midiAccess.onstatechange = () => {
+        bindMidiInputs();
+        syncMidiStatus();
+      };
+      bindMidiInputs();
+      syncMidiStatus();
+      return true;
     }
 
     function syncMidiStatus() {
