@@ -758,7 +758,7 @@
     <div class="modal">
       <h2 style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
         <span>MIDI &amp; Stage Settings</span>
-        <span style="font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11px;font-weight:700;color:var(--muted);padding:2px 7px;border-radius:10px;border:1px solid var(--pad-border);background:var(--oled-bg);">v14</span>
+        <span style="font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11px;font-weight:700;color:var(--muted);padding:2px 7px;border-radius:10px;border:1px solid var(--pad-border);background:var(--oled-bg);">v15</span>
       </h2>
       <div class="field">
         <label for="setDevice">USB MIDI Output Device</label>
@@ -1075,6 +1075,8 @@
       return !!(a && b && a.group === b.group && a.index === b.index);
     }
 
+    const DEFAULTS_VERSION = 15;
+
     function loadState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
@@ -1083,14 +1085,24 @@
         if (Array.isArray(parsed.starters) && parsed.starters.length > 0) {
           state.starters = normalizeList(parsed.starters, DEFAULT_STARTERS);
         }
+        const savedDefaultsVer = Number(parsed.defaultsVersion || 0);
         if (Array.isArray(parsed.setlists) && parsed.setlists.length > 0) {
           state.setlists = normalizeSetlists(parsed.setlists, DEFAULT_SETLISTS);
-          mergeMissingSetlists(state.setlists, DEFAULT_SETLISTS);
+          if (savedDefaultsVer < DEFAULTS_VERSION) {
+            // Refresh built-in setlists with repo updates while keeping any custom user setlists
+            const customSetlists = state.setlists.filter(
+              (s) => !DEFAULT_SETLISTS.some((d) => d.id === s.id)
+            );
+            state.setlists = [...structuredClone(DEFAULT_SETLISTS), ...customSetlists];
+          } else {
+            mergeMissingSetlists(state.setlists, DEFAULT_SETLISTS);
+          }
         } else if (Array.isArray(parsed.patches) && parsed.patches.length > 0) {
-          // Migrate legacy single-setlist storage while preserving user's saved edits
-          const migrated = structuredClone(DEFAULT_SETLISTS);
-          migrated[0].patches = normalizePatches(parsed.patches, DEFAULT_PATCHES);
-          state.setlists = migrated;
+          // Migrate legacy single-setlist storage
+          state.setlists = structuredClone(DEFAULT_SETLISTS);
+          if (savedDefaultsVer >= DEFAULTS_VERSION) {
+            state.setlists[0].patches = normalizePatches(parsed.patches, DEFAULT_PATCHES);
+          }
         }
         if (parsed.activeSetlistId && state.setlists.some((s) => s.id === parsed.activeSetlistId)) {
           state.activeSetlistId = parsed.activeSetlistId;
@@ -1102,6 +1114,7 @@
         if (TEMPO_SYNC_MODES.includes(parsed.tempoSyncMode)) state.tempoSyncMode = parsed.tempoSyncMode;
         if (typeof parsed.showStarters === "boolean") state.showStarters = parsed.showStarters;
         if (typeof parsed.wakeLockEnabled === "boolean") state.wakeLockEnabled = parsed.wakeLockEnabled;
+        if (savedDefaultsVer < DEFAULTS_VERSION) saveState();
         return true;
       } catch (_) {
         return false;
@@ -1112,6 +1125,7 @@
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify({
           device: "Nord Electro 6D",
+          defaultsVersion: DEFAULTS_VERSION,
           activeSetlistId: state.activeSetlistId,
           midiChannel: state.midiChannel,
           osMode: state.osMode,
