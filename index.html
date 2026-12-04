@@ -758,7 +758,7 @@
     <div class="modal">
       <h2 style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
         <span>MIDI &amp; Stage Settings</span>
-        <span style="font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11px;font-weight:700;color:var(--muted);padding:2px 7px;border-radius:10px;border:1px solid var(--pad-border);background:var(--oled-bg);">v16</span>
+        <span style="font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11px;font-weight:700;color:var(--muted);padding:2px 7px;border-radius:10px;border:1px solid var(--pad-border);background:var(--oled-bg);">v17</span>
       </h2>
       <div class="field">
         <label for="setDevice">USB MIDI Output Device</label>
@@ -843,7 +843,7 @@
       { id: 12, set: 2, label: "Somebody To Love",                 key: "F#m", bpm: 132, program: "Z:22", accent: "teal" },
       { id: 13, set: 2, label: "For What Its Worth",               key: "D",   bpm: 99,  program: "P:44", accent: "teal" },
       { id: 14, set: 2, label: "Paint It Black",                   key: "Em",  bpm: 159, program: "Z:31", accent: "teal", midiAfter: [{ type: "cc", cc: 14, value: 25, badge: "Vox" }] },
-      { id: 15, set: 2, label: "She's A Rainbow",                  key: "B",   bpm: 109, program: "Q:44", accent: "teal" },
+      { id: 15, set: 2, label: "She's A Rainbow",                  key: "Bb",  bpm: 109, program: "Q:44", accent: "teal" },
       { id: 16, set: 2, label: "Get Together",                     key: "A",   bpm: 103, program: "P:44", accent: "teal" },
       { id: 17, set: 2, label: "California Dreamin'",              key: "Em",  bpm: 112, program: "X:14", accent: "teal" },
       { id: 18, set: 2, label: "Dancing In The Street",            key: "Eb",  bpm: 126, program: "X:32", accent: "teal" }
@@ -1075,7 +1075,7 @@
       return !!(a && b && a.group === b.group && a.index === b.index);
     }
 
-    const DEFAULTS_VERSION = 16;
+    const DEFAULTS_VERSION = 17;
 
     function loadState() {
       try {

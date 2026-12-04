@@ -28,7 +28,7 @@
         { "id": 12, "set": 2, "label": "Somebody To Love",                 "key": "F#m", "bpm": 132, "program": "Z:22", "accent": "teal" },
         { "id": 13, "set": 2, "label": "For What Its Worth",               "key": "D",   "bpm": 99,  "program": "P:44", "accent": "teal" },
         { "id": 14, "set": 2, "label": "Paint It Black",                   "key": "Em",  "bpm": 159, "program": "Z:31", "accent": "teal", "midiAfter": [{ "type": "cc", "cc": 14, "value": 25, "badge": "Vox" }] },
-        { "id": 15, "set": 2, "label": "She's A Rainbow",                  "key": "B",   "bpm": 109, "program": "Q:44", "accent": "teal" },
+        { "id": 15, "set": 2, "label": "She's A Rainbow",                  "key": "Bb",  "bpm": 109, "program": "Q:44", "accent": "teal" },
         { "id": 16, "set": 2, "label": "Get Together",                     "key": "A",   "bpm": 103, "program": "P:44", "accent": "teal" },
         { "id": 17, "set": 2, "label": "California Dreamin'",              "key": "Em",  "bpm": 112, "program": "X:14", "accent": "teal" },
         { "id": 18, "set": 2, "label": "Dancing In The Street",            "key": "Eb",  "bpm": 126, "program": "X:32", "accent": "teal" }
