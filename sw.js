@@ -1,4 +1,4 @@
-const CACHE_NAME = "nord-electro6d-v15";
+const CACHE_NAME = "nord-electro6d-v16";
 const PRECACHE_URLS = [
   "./",
   "./index.html",
